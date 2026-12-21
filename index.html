@@ -6,10 +6,10 @@
 <title>EBai App — EasyBeautyAI Playground</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#1a0b2e;--card:#2a1545;--card2:#341b57;--line:#4a2d78;--lilac:#c4a6f5;--purple:#8b5cf6;--purple2:#7c3aed;--txt:#fff;--mut:#b8a6d9;--green:#34d399;--pink:#f472b6;--red:#f87171;--blue:#60a5fa;--amber:#fbbf24}
-body{background:#0d0518;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+:root{--bg:#1a0b2e;--card:#2a1545;--card2:#341b57;--line:#4a2d78;--lilac:#c4a6f5;--purple:#8b5cf6;--purple2:#4c2a7a;--accent:#4c2a7a;--txt:#fff;--mut:#b8a6d9;--green:#34d399;--pink:#f472b6;--red:#f87171;--blue:#60a5fa;--amber:#fbbf24}
+body{background:#1a0b2e;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .app{max-width:430px;margin:0 auto;background:var(--bg);min-height:100vh;padding-bottom:92px;position:relative}
-header{position:sticky;top:0;z-index:30;background:#150826;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;z-index:30;background:#2a1545;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
 .logo{font-weight:900;letter-spacing:.5px;font-size:15px}
 .logo span{color:var(--lilac)}
 .salon{font-size:12px;color:var(--mut)}
@@ -18,7 +18,7 @@ header{position:sticky;top:0;z-index:30;background:#150826;border-bottom:1px sol
 .chip.on{background:var(--purple2);color:#fff;border-color:var(--purple2)}
 .iconbtn{background:none;border:none;color:var(--lilac);cursor:pointer;padding:4px}
 .iconbtn svg{width:20px;height:20px;display:block}
-.banner{background:linear-gradient(90deg,#7c3aed,#a855f7);text-align:center;font-size:12px;padding:6px;font-weight:700}
+.banner{background:linear-gradient(90deg,#4c2a7a,#8b5cf6);font-size:12px;padding:6px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 main{padding:14px}
 .view{display:none}
 .view.on{display:block}
@@ -31,8 +31,8 @@ h2{font-size:16px;margin:14px 0 8px}
 .big{font-size:24px;font-weight:800}
 .lbl{font-size:12px;color:var(--mut)}
 .pos{color:var(--green)} .neg{color:var(--red)} .pink{color:var(--pink)} .lil{color:var(--lilac)} .amb{color:var(--amber)}
-.bar{height:10px;background:#170a2c;border-radius:99px;overflow:hidden;margin:8px 0}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#c4a6f5)}
+.bar{height:10px;background:#1a0b2e;border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4c2a7a,#c4a6f5)}
 .btn{background:var(--purple2);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
 .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--lilac)}
 .btn.sm{padding:6px 10px;font-size:12px}
@@ -41,13 +41,13 @@ h2{font-size:16px;margin:14px 0 8px}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
 th{color:var(--mut);font-weight:600}
-.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;background:#170a2c;color:var(--lilac);border:1px solid var(--line)}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;background:#1a0b2e;color:var(--lilac);border:1px solid var(--line)}
 .tag.g{color:var(--green)} .tag.r{color:var(--red)} .tag.b{color:var(--blue)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
 .tab{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer}
 .tab.on{background:var(--purple2);color:#fff;border-color:var(--purple2)}
 .pane{display:none}.pane.on{display:block}
-input,select,textarea{width:100%;background:#170a2c;border:1px solid var(--line);color:#fff;border-radius:10px;padding:10px;font-size:14px;margin:4px 0 10px}
+input,select,textarea{width:100%;background:#1a0b2e;border:1px solid var(--line);color:#fff;border-radius:10px;padding:10px;font-size:14px;margin:4px 0 10px}
 label{font-size:12px;color:var(--mut)}
 .search{margin-bottom:10px}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--purple2);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
@@ -58,36 +58,45 @@ label{font-size:12px;color:var(--mut)}
 .faq{border-bottom:1px solid var(--line);padding:10px 0;cursor:pointer}
 .faq .a{display:none;color:var(--mut);font-size:13px;padding-top:6px}
 .faq.open .a{display:block}
-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#150826;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-end;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:40}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#2a1545;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-end;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:40}
 .navb{background:none;border:none;color:var(--mut);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;width:62px}
 .navb svg{width:21px;height:21px}
 .navb.on{color:var(--lilac)}
-.micbtn{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);border:3px solid #c4a6f5;display:flex;align-items:center;justify-content:center;margin-top:-26px;cursor:pointer;box-shadow:0 6px 18px rgba(124,58,237,.55)}
+.micbtn{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#4c2a7a,#8b5cf6);border:3px solid #c4a6f5;display:flex;align-items:center;justify-content:center;margin-top:-26px;cursor:pointer;box-shadow:0 6px 18px rgba(124,58,237,.55)}
 .micbtn svg{width:26px;height:26px;color:#fff}
 .sheet{position:fixed;inset:0;background:rgba(5,2,12,.75);display:none;z-index:60}
 .sheet.on{display:block}
-.sheetbox{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#22103d;border-radius:20px 20px 0 0;padding:18px;max-height:82vh;overflow:auto}
+.sheetbox{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#2a1545;border-radius:20px 20px 0 0;padding:18px;max-height:82vh;overflow:auto}
 .mod{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--line);color:#fff;border-radius:12px;padding:13px;margin-bottom:8px;font-size:15px;cursor:pointer;text-align:left}
 .mod svg{width:20px;height:20px;color:var(--lilac)}
 .overlay{position:fixed;inset:0;background:var(--bg);z-index:70;display:none;max-width:430px;margin:0 auto;left:0;right:0;flex-direction:column}
 .overlay.on{display:flex}
-.ovhead{padding:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:#150826}
+.ovhead{padding:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:#2a1545}
 .ovbody{flex:1;overflow:auto;padding:14px}
 .bubble{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px;max-width:88%;margin-bottom:10px}
 .bubble.me{margin-left:auto;background:var(--purple2)}
-.grabar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);border:3px solid #c4a6f5;margin:14px auto;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
+.grabar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#4c2a7a,#8b5cf6);border:3px solid #c4a6f5;margin:14px auto;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
 .grabar svg{width:36px;height:36px}
 .gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 .agrid{border-collapse:collapse;font-size:11px;min-width:560px;width:100%}
-.agrid th,.agrid td{border:1px solid #3a2060;padding:5px;height:34px;vertical-align:top}
+.agrid th,.agrid td{border:1px solid #4a2d78;padding:5px;height:34px;vertical-align:top}
 .agrid th{background:var(--card);color:var(--lilac)}
 .blk{border-radius:6px;padding:3px 5px;font-size:10px;line-height:1.25}
-.blk.pend{background:#1d4ed8}.blk.done{background:#047857}.blk.purp{background:#7c3aed}
+.blk.pend{background:#1d4ed8}.blk.done{background:#047857}.blk.purp{background:#4c2a7a}
 .foot{font-size:11px;color:var(--mut);text-align:center;padding:10px 0 2px}
 .donut{width:90px;height:90px;border-radius:50%;background:conic-gradient(#8b5cf6 0 62%,#f472b6 62% 100%);display:flex;align-items:center;justify-content:center;flex:none}
 .donut i{width:56px;height:56px;border-radius:50%;background:var(--card);display:block}
 .mini{font-size:11px;color:var(--mut)}
 .star{color:var(--amber);font-size:16px}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mgrid .dow{font-size:10px;color:var(--mut);text-align:center;padding:4px 0;font-weight:700}
+.mday{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px;font-size:11px}
+.mday.off{background:transparent;border:none}
+.mday.today{border-color:var(--lilac);background:#4c2a7a}
+.mdots{font-size:9px;line-height:1.1;letter-spacing:1px}
+.blk.canc{background:#b91c1c}
+.agrid td{height:30px}
+.wkchip{display:inline-block;font-size:10px;border-radius:6px;padding:3px 6px;margin:2px 2px 0 0;color:#fff}
 </style>
 </head>
 <body>
@@ -98,28 +107,34 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
   <button class="chip lang on" data-l="ES">ES</button>
   <button class="chip lang" data-l="EN">EN</button>
   <button class="chip lang" data-l="PT">PT</button>
+  <button class="iconbtn" onclick="openNotif()" aria-label="Recordatorios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0"/></svg></button>
+  <button class="iconbtn" onclick="openAsistente()" aria-label="Asistente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button>
   <button class="iconbtn" onclick="show('ayuda')" aria-label="Ayuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg></button>
 </header>
-<div class="banner">Datos de muestra</div>
+<div class="banner" style="text-align:left"><span>Datos de muestra</span><span style="font-weight:600;text-decoration:underline">Registrarse</span></div>
 <main>
 <!-- INICIO -->
 <section class="view on" id="v-inicio">
-  <h1>Inicio</h1><div class="sub">Datos del mes · Hoy · 21 dic 2026</div>
-  <div class="row" style="margin-bottom:10px"><button class="btn">+ Nueva venta</button><button class="btn ghost">Cerrar caja</button><span class="tag">Mensual</span><span class="tag">Anual</span></div>
+  <h1>Inicio</h1><div class="sub">Datos del mes</div>
+  <div class="row" style="margin-bottom:8px"><span class="chip on">Hoy · 21 de diciembre de 2026</span></div>
+  <div class="tabs"><button class="tab on">Mensual</button><button class="tab">Anual</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn">Nueva venta +</button><button class="btn ghost">Cerrar caja</button></div>
   <div class="grid2">
-    <div class="card"><div class="lbl">Venta neta</div><div class="big">$2,575</div><div class="mini">Hoy $1,925</div></div>
-    <div class="card"><div class="lbl">Cobrado</div><div class="big pos">$2,729.50</div></div>
-    <div class="card"><div class="lbl">Ticket promedio</div><div class="big">$643.75</div></div>
-    <div class="card"><div class="lbl">Pendiente</div><div class="big neg">$190.80</div><div class="mini">1 por cobrar</div></div>
+    <div class="card"><div class="lbl">Venta neta</div><div class="big">$2,575.00</div><div class="mini">Hoy: $1,925.00</div></div>
+    <div class="card"><div class="lbl">Cobrado (con impuestos, sin propinas)</div><div class="big pos">$2,729.50</div><div class="mini">Hoy: $2,057.75</div></div>
+    <div class="card"><div class="lbl">Ticket promedio</div><div class="big">$643.75</div><div class="mini">Hoy: $642.00</div></div>
+    <div class="card"><div class="lbl">Pendiente (hoy)</div><div class="big neg">$190.80</div><div class="mini">1 por cobrar</div></div>
   </div>
   <div class="card"><div class="row between"><b>Meta de venta</b><b class="lil">$3,500</b></div>
     <div class="bar"><i style="width:73.6%"></i></div>
-    <div class="mini">73.6% · faltan $925 · ticket objetivo $650 · clientes del mes 8</div></div>
-  <div class="card"><b>Tendencia de ventas</b><svg viewBox="0 0 320 90" style="width:100%;margin-top:8px"><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12" fill="none" stroke="#a855f7" stroke-width="3"/><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12 315,90 0,90" fill="rgba(168,85,247,.18)" stroke="none"/></svg></div>
-  <div class="card"><b>Ventas por método</b>
-    <div class="row between" style="margin-top:8px"><span>Efectivo</span><b class="pos">$2,229.50</b></div>
-    <div class="row between" style="margin-top:6px"><span>Tarjeta</span><b>$500.00</b></div></div>
-  <div class="card"><b class="lil">Insight de IA</b><p style="font-size:13px;margin-top:6px">Las ventas de hoy superan el promedio del mes. Color es tu servicio estrella: sigue ofreciéndolo en cada visita.</p></div>
+    <div class="mini">Meta del mes: $3,500.00 · Pendiente: $925.00</div><div class="mini">Ticket promedio objetivo: $650.00 · Clientes del mes: 8</div><div class="mini"><b class="lil">73.6%</b> de la meta alcanzada</div></div>
+  <div class="card"><b>Tendencia de ventas</b><div class="mini" style="margin-top:4px">Comparativa: Este mes vs. Mes anterior · $2,575.00 vs $0.00</div><div class="mini">Tendencia: Sin datos anteriores para comparar.</div><svg viewBox="0 0 320 90" style="width:100%;margin-top:8px"><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12" fill="none" stroke="#a855f7" stroke-width="3"/><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12 315,90 0,90" fill="rgba(168,85,247,.18)" stroke="none"/></svg></div>
+  <div class="card"><b>Ventas por método de pago</b>
+    <div class="row" style="margin-top:10px"><div class="donut" style="background:conic-gradient(#8b5cf6 0 81.7%,#f472b6 81.7% 100%)"><i></i></div>
+    <div style="flex:1"><div class="row between"><span>Efectivo</span><b class="pos">$2,229.50</b></div>
+    <div class="row between" style="margin-top:6px"><span>Tarjeta</span><b>$500.00</b></div>
+    <div class="row between" style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><span>Total</span><b>$2,729.50</b></div></div></div></div>
+  <div class="card"><b class="lil">Insight de IA</b><p style="font-size:13px;margin-top:6px">Estás más cerca del 80% que del 100%: te faltan $925.00 para cumplir la meta de diciembre. Considera promover servicios de color, que hoy representan el 50.2% del total vendido.</p><div style="text-align:right;margin-top:6px"><span class="lil" style="font-size:12px;text-decoration:underline">Ver detalles</span></div></div>
   <h2>Últimos tickets</h2>
   <div class="card" style="padding:6px 12px"><table>
     <tr><th>Ticket</th><th>Cliente</th><th>Método</th><th>Hora</th><th>Total</th><th>Estado</th></tr>
@@ -134,23 +149,76 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 
 <!-- MONITOR -->
 <section class="view" id="v-monitor">
-  <h1>Monitor</h1><div class="sub">¿Qué pasó en tu negocio?</div>
-  <div class="tabs"><button class="tab on">Indicadores</button><button class="tab">Estrategia</button><button class="tab">Rentabilidad</button><button class="tab">Facturas y anticipos</button></div>
-  <div class="grid2">
-    <div class="card"><div class="lbl">Ventas y caja</div><div class="big">$2,575</div><div class="mini">Cobrado $2,729.50</div></div>
-    <div class="card"><div class="lbl">Propinas</div><div class="big pos">$154.50</div></div>
-    <div class="card"><div class="lbl">Clientes</div><div class="big">8 <span style="font-size:13px">activos</span></div><div class="mini">7 nuevos · 6 repetidos</div></div>
-    <div class="card"><div class="lbl">Agenda</div><div class="big">4 <span style="font-size:13px">citas</span></div><div class="mini">Hoy 21 dic 2026</div></div>
-    <div class="card"><div class="lbl">Inventario</div><div class="big">10 <span style="font-size:13px">productos</span></div><div class="mini">Valor $5,280.35</div></div>
-    <div class="card"><div class="lbl">Personal</div><div class="big">5 <span style="font-size:13px">activos</span></div></div>
-    <div class="card"><div class="lbl">Caja</div><div class="big pos">Abierta</div><div class="mini">Sin diferencias</div></div>
+  <h1>Monitor</h1><div class="sub">Visión en tiempo real del salón.</div>
+  <div class="tabset">
+  <div class="tabs" data-tabs="monitor">
+    <button class="tab on" data-pane="mon-ind">Indicadores</button>
+    <button class="tab" data-pane="mon-est">Estrategia</button>
+    <button class="tab" data-pane="mon-ren">Rentabilidad</button>
+    <button class="tab" data-pane="mon-fac">Facturas y anticipos</button>
   </div>
-  <div class="card"><b>Resumen</b><p style="font-size:13px;margin-top:6px">Ventas firmes, agenda casi llena y un solo producto en bajo stock. Tu punto débil del mes: egresos por encima de las ventas.</p></div>
+  <div class="pane on" id="pane-mon-ind">
+    <div class="tabs"><button class="tab on">Este mes</button><button class="tab">Este año</button><button class="tab">Todo el periodo</button><button class="btn sm ghost">Filtrar</button></div>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Ventas y caja</div><div class="big">$2,729.50</div><div class="mini">Cobrado (c/imp.) · Venta neta $2,575.00 · Impuesto $154.50 · Ticket promedio $643.75</div></div>
+      <div class="card"><div class="lbl">Propinas</div><div class="big pos">$0.00</div><div class="mini">Total · $0.00 por servicio</div></div>
+      <div class="card"><div class="lbl">Clientes</div><div class="big">8 <span style="font-size:13px">activos</span></div><div class="mini">7 nuevos · 6 repetidos · 0 por reactivar · Cliente top $1,700.00</div></div>
+      <div class="card"><div class="lbl">Agenda</div><div class="big">4 <span style="font-size:13px">citas del mes</span></div><div class="mini">3 realizadas · 1 pendiente · 0 canceladas · 0 no llegaron</div></div>
+      <div class="card"><div class="lbl">Inventario</div><div class="big">10 <span style="font-size:13px">productos</span></div><div class="mini">7 con stock · 1 bajo stock · 0 sin stock · Valor en almacén $5,280.35 · Costo de insumos $1,800.00</div></div>
+      <div class="card"><div class="lbl">Personal</div><div class="big">5 <span style="font-size:13px">activos</span></div><div class="mini">2 estilistas · 1 colorista · Ventas totales $2,575.00 · Comisiones $644.00</div></div>
+      <div class="card"><div class="lbl">Caja</div><div class="big pos">$2,729.50</div><div class="mini">Cobrado · Egresos $3,106.50 · Total egresos $3,106.50</div></div>
+    </div>
+    <h2>¿Qué pasó en tu negocio?</h2>
+    <div class="card"><b>Ventas</b><p class="mini" style="margin:4px 0">Venta neta de $2,575.00 por 4 transacciones y $154.50 de impuestos.</p><span class="lil" style="font-size:12px;text-decoration:underline" onclick="show('ventas')">Ver en ventas →</span></div>
+    <div class="card"><b>Servicios</b><p class="mini" style="margin:4px 0">Color representa el 50.2% del total vendido este mes.</p><span class="lil" style="font-size:12px;text-decoration:underline" onclick="show('catalogo')">Ver en servicios →</span></div>
+    <div class="card"><b>Personal</b><p class="mini" style="margin:4px 0">5 activos generaron $2,575.00 en ventas y $644.00 en comisiones.</p><span class="lil" style="font-size:12px;text-decoration:underline" onclick="show('catalogo')">Ver en personal →</span></div>
+    <div class="card"><b>Clientes</b><p class="mini" style="margin:4px 0">8 activos: 7 nuevos y 6 repetidos. Cliente top: $1,700.00.</p><span class="lil" style="font-size:12px;text-decoration:underline" onclick="show('clientes')">Ver en clientes →</span></div>
+  </div>
+  <div class="pane" id="pane-mon-est">
+    <div class="card"><div class="row between"><b>Meta de venta de diciembre</b><b class="lil">$3,500.00</b></div>
+      <div class="bar"><i style="width:73.6%"></i></div>
+      <div class="mini">73.6% alcanzado · Pendiente: $925.00 · Ticket promedio objetivo: $650.00 (actual $643.75)</div></div>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Estrategia 1 · Color</div><p class="mini" style="margin-top:4px">Los servicios de color son el 50.2% de lo vendido ($1,292.50). Promover color en cada visita es la vía más corta a los $925.00 que faltan.</p></div>
+      <div class="card"><div class="lbl">Estrategia 2 · Ticket</div><p class="mini" style="margin-top:4px">Ticket promedio $643.75 vs objetivo $650.00: faltan $6.25 por ticket. Un tratamiento agregado por visita cierra la brecha.</p></div>
+      <div class="card"><div class="lbl">Estrategia 3 · Clientes</div><p class="mini" style="margin-top:4px">8 clientes en el mes, 7 nuevos y 0 por reactivar. Reactivar clientes dormidos cuesta menos que captar nuevos.</p></div>
+      <div class="card"><div class="lbl">Estrategia 4 · Agenda</div><p class="mini" style="margin-top:4px">4 citas en el mes, 3 realizadas y 1 pendiente, sin cancelaciones ni no-shows: la agenda está sana, falta llenarla.</p></div>
+    </div>
+    <div class="card"><b class="lil">Insight de IA</b><p style="font-size:13px;margin-top:6px">Estás más cerca del 80% que del 100%: te faltan $925.00 para cumplir la meta de diciembre. Considera promover servicios de color, que hoy representan el 50.2% del total vendido.</p></div>
+  </div>
+  <div class="pane" id="pane-mon-ren">
+    <div class="grid2">
+      <div class="card"><div class="lbl">Venta neta</div><div class="big pos">$2,575.00</div></div>
+      <div class="card"><div class="lbl">Egresos totales</div><div class="big neg">$3,106.50</div></div>
+      <div class="card"><div class="lbl">Profit del mes</div><div class="big neg">-$531.50</div><div class="mini">Margen: -20.6% sobre ventas</div></div>
+      <div class="card"><div class="lbl">Comisiones</div><div class="big">$644.00</div><div class="mini">25% promedio sobre $2,575.00</div></div>
+    </div>
+    <div class="card"><b>Ventas vs egresos</b>
+      <div class="mini" style="margin-top:8px">Ventas $2,575.00</div><div class="bar"><i style="width:82.9%"></i></div>
+      <div class="mini">Egresos $3,106.50</div><div class="bar"><i style="width:100%;background:linear-gradient(90deg,#b91c1c,#f87171)"></i></div>
+      <p class="mini">Los egresos superan las ventas por $531.50. Renta ($1,800.00) y proveedor de color ($856.50) son el 85% del gasto.</p></div>
+    <div class="card"><b>Inventario</b><div class="mini" style="margin-top:4px">Valor en almacén $5,280.35 · Costo de insumos $1,800.00 · 1 producto en bajo stock de 10.</div></div>
+  </div>
+  <div class="pane" id="pane-mon-fac">
+    <div class="grid2">
+      <div class="card"><div class="lbl">Cobrado (c/imp.)</div><div class="big pos">$2,729.50</div></div>
+      <div class="card"><div class="lbl">Pendiente por cobrar</div><div class="big neg">$190.80</div><div class="mini">1 por cobrar</div></div>
+      <div class="card"><div class="lbl">Facturas confirmadas</div><div class="big">3</div><div class="mini">De 32 movimientos de egresos</div></div>
+      <div class="card"><div class="lbl">Sin confirmar</div><div class="big amb">29</div></div>
+      <div class="card"><div class="lbl">Anticipos</div><div class="big">$0.00</div><div class="mini">Sin anticipos registrados este mes</div></div>
+      <div class="card"><div class="lbl">Impuesto cobrado</div><div class="big">$154.50</div><div class="mini">7% sobre la venta neta</div></div>
+    </div>
+    <div class="card row between"><div><b>Renta del local</b><div class="mini">Factura confirmada · 1 dic 2026</div></div><b class="neg">$1,800.00</b></div>
+    <div class="card row between"><div><b>Proveedor de color — LM Supply</b><div class="mini">Factura confirmada · 8 dic 2026</div></div><b class="neg">$856.50</b></div>
+    <div class="card row between"><div><b>Servicios (luz y agua)</b><div class="mini">Factura confirmada · 15 dic 2026</div></div><b class="neg">$450.00</b></div>
+  </div>
+  </div>
 </section>
 
 <!-- VENTAS -->
 <section class="view" id="v-ventas">
   <h1>Ventas</h1>
+  <div class="tabset">
   <div class="tabs" data-tabs="ventas">
     <button class="tab on" data-pane="pv">Punto de ventas</button>
     <button class="tab" data-pane="cob">Cobranza</button>
@@ -184,6 +252,7 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
     <div class="tabs"><button class="tab on">Todos</button><button class="tab">Color</button><button class="tab">Corte</button><button class="tab">Servicios</button><button class="tab">Retail</button></div>
     <div id="pricelist"></div>
   </div>
+  </div>
 </section>
 
 <!-- INVENTARIO -->
@@ -203,6 +272,7 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 <!-- CATALOGO -->
 <section class="view" id="v-catalogo">
   <h1>Catálogo</h1>
+  <div class="tabset">
   <div class="tabs" data-tabs="catalogo">
     <button class="tab on" data-pane="serv">Servicios</button>
     <button class="tab" data-pane="prod">Productos</button>
@@ -215,7 +285,16 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
     <div class="card row"><div class="donut"><i></i></div><div><b>8 servicios</b><div class="mini">Color 5 · Corte 3</div><div class="mini">Costo por clase: Color 62% · Corte 38%</div></div></div>
     <div id="servlist"></div>
   </div>
-  <div class="pane" id="pane-prod"><div class="card"><b>Insumos</b><div class="mini">Total 10 productos — ver Inventario</div><div style="margin-top:8px"><button class="btn sm" onclick="show('inventario')">Abrir inventario</button></div></div></div>
+  <div class="pane" id="pane-prod">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Total</div><b>10</b></div>
+      <div class="card"><div class="lbl">Servicio</div><b>8</b></div>
+      <div class="card"><div class="lbl">Retail</div><b>2</b></div>
+    </div>
+    <div class="card row"><div class="donut" style="background:conic-gradient(#8b5cf6 0 79.7%,#f472b6 79.7% 100%)"><i></i></div><div><b>Costo por clase</b><div class="mini">Químicos $64.91 · 79.7%</div><div class="mini">Retail $16.50 · 20.3%</div></div></div>
+    <input class="search" placeholder="Buscar insumos…">
+    <div id="insumolist"></div>
+  </div>
   <div class="pane" id="pane-rec">
     <div class="card"><b>8 recetas</b><div class="mini">37.5% aplicadas</div><div class="bar"><i style="width:37.5%"></i></div></div>
     <div class="card row between"><span>Receta Balayage Signature</span><span class="tag g">Aplicada</span></div>
@@ -232,11 +311,13 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
     <div class="card row between"><span>Daniela Paz</span><b>$85.00</b></div>
   </div>
   <div class="pane" id="pane-tienda"><div class="empty">Próximamente. Aquí podrás vender productos en línea.</div></div>
+  </div>
 </section>
 
 <!-- CLIENTES -->
 <section class="view" id="v-clientes">
   <h1>Clientes</h1>
+  <div class="tabset">
   <div class="tabs" data-tabs="clientes">
     <button class="tab on" data-pane="dir">Directorio</button>
     <button class="tab" data-pane="res">Reseñas</button>
@@ -257,23 +338,55 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
     <div class="row"><button class="btn sm" onclick="show('reservar')">Ir a ajustes de reservas</button><button class="btn sm ghost">Descargar póster</button></div></div>
   </div>
   <div class="pane" id="pane-des"><div class="empty">La lista de deseos está vacía. Cuando un cliente guarde un servicio favorito, aparecerá aquí.</div></div>
+  </div>
 </section>
 
 <!-- AGENDA -->
 <section class="view" id="v-agenda">
-  <h1>Agenda</h1><div class="sub">Hoy · lunes 21 dic 2026</div>
+  <h1>Agenda</h1><div class="sub">Gestiona tus citas y horarios.</div>
   <div class="row" style="margin-bottom:10px"><button class="btn ghost" onclick="show('reservar')">Reservar en línea</button><button class="btn" onclick="toggleForm()">+ Nueva cita</button></div>
-  <div class="tabs"><button class="tab on">Día</button><button class="tab">Semana</button><button class="tab">Mes</button></div>
-  <div class="tabs"><button class="tab on">Todos</button><button class="tab">Pendientes</button><button class="tab">Realizadas</button><button class="tab">No llegaron</button><button class="tab">Canceladas</button></div>
-  <div class="grid3">
-    <div class="card"><div class="lbl">Citas</div><b id="stat-citas">4</b></div>
-    <div class="card"><div class="lbl">Pendientes</div><b id="stat-pend">1</b></div>
-    <div class="card"><div class="lbl">Realizadas</div><b>3</b></div>
+  <div class="row between" style="margin-bottom:8px"><button class="btn sm ghost">Hoy</button><span style="font-size:13px"><button class="btn sm ghost">&lt;</button> <b>21 de diciembre de 2026</b> <button class="btn sm ghost">&gt;</button></span></div>
+  <div class="tabset">
+    <div class="tabs" data-tabs="agenda">
+      <button class="tab on" data-pane="ag-dia">Día</button>
+      <button class="tab" data-pane="ag-sem">Semana</button>
+      <button class="tab" data-pane="ag-mes">Mes</button>
+    </div>
+    <div class="pane on" id="pane-ag-dia">
+      <div class="tabs">
+        <button class="tab fchip on" data-f="all">Todos</button>
+        <button class="tab fchip" data-f="pend">Pendientes</button>
+        <button class="tab fchip" data-f="done">Realizadas</button>
+        <button class="tab fchip" data-f="noshow">No llegaron</button>
+        <button class="tab fchip" data-f="cancel">Canceladas</button>
+      </div>
+      <div class="grid3">
+        <div class="card"><div class="lbl">Citas</div><b id="stat-citas">4</b></div>
+        <div class="card"><div class="lbl">Pendientes</div><b id="stat-pend">1</b></div>
+        <div class="card"><div class="lbl">Realizadas</div><b id="stat-done">3</b></div>
+        <div class="card"><div class="lbl">No llegaron</div><b id="stat-noshow">0</b></div>
+        <div class="card"><div class="lbl">Canceladas</div><b id="stat-cancel">0</b></div>
+      </div>
+      <div class="gridwrap"><table class="agrid" id="agrid"></table></div>
+      <div class="card" style="margin-top:10px"><b>Resumen del día</b>
+        <div class="row between" style="margin-top:6px"><span>Total de citas</span><b id="res-citas">4</b></div>
+        <div class="row between" style="margin-top:4px"><span>Pendientes</span><b id="res-pend">1</b></div>
+        <div class="row between" style="margin-top:4px"><span>Realizadas</span><b id="res-done">3</b></div>
+        <div class="row between" style="margin-top:4px"><span>No llegaron</span><b id="res-noshow">0</b></div>
+        <div class="row between" style="margin-top:4px"><span>Canceladas</span><b id="res-cancel">0</b></div>
+        <div class="row between" style="margin-top:4px"><span>Tiempo total</span><b>6h 30m</b></div>
+        <div class="row between" style="margin-top:4px"><span>Ingresos del día</span><b class="pos">$2,575.00</b></div>
+        <div class="mini" style="margin-top:6px">Horas mostradas en hora local de tu salón: America/New_York.</div></div>
+    </div>
+    <div class="pane" id="pane-ag-sem">
+      <div class="sub">Semana del lunes 21 al domingo 27 de diciembre de 2026</div>
+      <div id="semwrap"></div>
+    </div>
+    <div class="pane" id="pane-ag-mes">
+      <div class="sub">Diciembre de 2026 · Toca un día con citas para verlas en la vista Día</div>
+      <div id="meswrap"></div>
+    </div>
   </div>
-  <div class="gridwrap"><table class="agrid" id="agrid"></table></div>
-  <div class="card" style="margin-top:10px"><b>Resumen del día</b>
-    <div class="row between" style="margin-top:6px"><span>Horas trabajadas</span><b>6h 30m</b></div>
-    <div class="row between" style="margin-top:4px"><span>Ingresos</span><b class="pos">$2,575</b></div></div>
   <div class="card" id="citaform" style="display:none">
     <b>Nueva cita</b>
     <label>Cliente</label><input id="f-cliente" placeholder="Nombre del cliente">
@@ -319,89 +432,225 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 <!-- EGRESOS -->
 <section class="view" id="v-egresos">
   <h1>Control de egresos</h1>
-  <div class="tabs"><button class="tab on">Carga</button><button class="tab">Monitor · Auditoría</button></div>
-  <div class="grid3">
-    <div class="card"><div class="lbl">Total mes</div><b class="neg">$3,106.50</b></div>
-    <div class="card"><div class="lbl">Confirmadas</div><b>3</b></div>
-    <div class="card"><div class="lbl">Sin confirmar</div><b class="amb">29</b></div>
+  <div class="tabset">
+  <div class="tabs" data-tabs="egresos">
+    <button class="tab on" data-pane="eg-carga">Carga</button>
+    <button class="tab" data-pane="eg-mon">Monitor</button>
+    <button class="tab" data-pane="eg-aud">Auditoría</button>
   </div>
-  <div class="tabs"><button class="tab on">2026</button><button class="tab">Dic</button><button class="tab">Nov</button><button class="tab">Oct</button></div>
-  <input class="search" placeholder="Buscar proveedor o folio…">
-  <div class="mini" style="margin-bottom:6px">Historial (3 de 32)</div>
-  <div class="card row between"><div><b>Renta del local</b><div class="mini">Folio E-101 · 1 dic 2026</div></div><div style="text-align:right"><b class="neg">$1,800.00</b><div><span class="tag g">Confirmada</span></div></div></div>
-  <div class="card row between"><div><b>Proveedor de color — LM Supply</b><div class="mini">Folio E-102 · 8 dic 2026</div></div><div style="text-align:right"><b class="neg">$856.50</b><div><span class="tag g">Confirmada</span></div></div></div>
-  <div class="card row between"><div><b>Servicios (luz y agua)</b><div class="mini">Folio E-103 · 15 dic 2026</div></div><div style="text-align:right"><b class="neg">$450.00</b><div><span class="tag g">Confirmada</span></div></div></div>
+  <div class="pane on" id="pane-eg-carga">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Total del mes</div><b class="neg">$3,106.50</b></div>
+      <div class="card"><div class="lbl">Confirmadas</div><b>3</b></div>
+      <div class="card"><div class="lbl">Sin confirmar</div><b class="amb">29</b></div>
+      <div class="card"><div class="lbl">Impuestos</div><b>$0.00</b></div>
+    </div>
+    <div class="row" style="margin-bottom:8px"><button class="btn sm ghost">Filtrar</button><button class="btn sm ghost">Exportar CSV</button></div>
+    <div class="tabs"><button class="tab on">2026</button><button class="tab">DIC</button></div>
+    <input class="search" placeholder="Buscar proveedor / folio…">
+    <div class="mini" style="margin-bottom:6px">Historial de gastos (3 de 32)</div>
+    <div class="card row between"><div><b>Renta del local</b><div class="mini">Marketing y Publicidad · Folio E-101 · 1 dic 2026</div></div><div style="text-align:right"><b class="neg">$1,800.00</b><div><span class="tag g">Confirmada</span></div></div></div>
+    <div class="card row between"><div><b>Proveedor de color — LM Supply</b><div class="mini">Inventario de Colorimetría · Folio E-102 · 8 dic 2026</div></div><div style="text-align:right"><b class="neg">$856.50</b><div><span class="tag g">Confirmada</span></div></div></div>
+    <div class="card row between"><div><b>Servicios (luz y agua)</b><div class="mini">Renta de Local · Folio E-103 · 15 dic 2026</div></div><div style="text-align:right"><b class="neg">$450.00</b><div><span class="tag g">Confirmada</span></div></div></div>
+  </div>
+  <div class="pane" id="pane-eg-mon">
+    <div class="card"><b>Monitor de egresos</b><div class="mini" style="margin-top:4px">DIC 2026 · $3,106.50 · Total del mes (c/imp.)</div>
+      <div class="row between" style="margin-top:8px"><span>Gastos sin factura</span><b>$3,106.50</b></div>
+      <div class="row between" style="margin-top:4px"><span>Facturas confirmadas (s/imp.)</span><b>$0.00</b></div>
+      <div class="row between" style="margin-top:4px"><span>Impuesto</span><b>$0.00</b></div>
+      <div class="row between" style="margin-top:4px"><span>Egresos totales</span><b class="neg">$3,106.50</b></div>
+      <div class="row between" style="margin-top:4px"><span>Pendiente / sin confirmar</span><b>$0.00</b></div></div>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Total facturado (s/imp.)</div><b>$3,106.50</b><div class="mini">3 facturas confirmadas · DIC 2026</div></div>
+      <div class="card"><div class="lbl">Gasto</div><b>$2,920.00</b><div class="mini">2 movimientos · s/imp.</div></div>
+      <div class="card"><div class="lbl">Financiero</div><b>$0.00</b><div class="mini">0 movimientos · s/imp.</div></div>
+      <div class="card"><div class="lbl">Inventario</div><b>$186.50</b><div class="mini">1 movimiento · s/imp.</div></div>
+    </div>
+    <div class="card row between"><span>Gasto promedio</span><b>$1,035.50</b></div>
+  </div>
+  <div class="pane" id="pane-eg-aud">
+    <div class="card"><b>Auditoría de egresos</b><div class="mini" style="margin-top:4px">DIC 2026 · Total del mes $3,106.50 · 3 facturas confirmadas de 32 movimientos</div>
+      <div class="row between" style="margin-top:8px"><span>Confirmadas</span><b>3</b></div>
+      <div class="row between" style="margin-top:4px"><span>Sin confirmar</span><b class="amb">29</b></div></div>
+    <input class="search" placeholder="Buscar proveedor / folio…">
+    <div class="row" style="margin-bottom:8px"><button class="btn sm ghost">Exportar CSV</button><span class="mini">Agrupar por: Sin agrupar</span></div>
+    <div class="mini" style="margin-bottom:6px">Historial confirmado (3 de 32) · Más recientes</div>
+    <div class="card row between"><div><b>Renta del local</b><div class="mini">Folio E-101 · 1 dic 2026</div></div><b class="neg">$1,800.00</b></div>
+    <div class="card row between"><div><b>Proveedor de color — LM Supply</b><div class="mini">Folio E-102 · 8 dic 2026</div></div><b class="neg">$856.50</b></div>
+    <div class="card row between"><div><b>Servicios (luz y agua)</b><div class="mini">Folio E-103 · 15 dic 2026</div></div><b class="neg">$450.00</b></div>
+  </div>
+  </div>
 </section>
 
 <!-- FINANCIERO -->
 <section class="view" id="v-financiero">
   <h1>Financiero</h1>
-  <div class="card"><b>Meta de venta</b><div class="mini">Asistente de 6 pasos · Paso actual: tu meta del mes</div>
-    <div class="bar"><i style="width:73.6%"></i></div>
-    <div class="mini">Meta $3,500 · 73.6% alcanzado · faltan $925</div>
-    <div style="margin-top:8px"><button class="btn sm">Continuar el asistente</button></div></div>
-  <h2>Presupuesto</h2>
-  <div class="card" style="padding:6px 12px"><table>
-    <tr><th>Mes</th><th>Presupuesto</th><th>Real</th></tr>
-    <tr><td>ENE</td><td>$3,000</td><td>$0</td></tr><tr><td>FEB</td><td>$3,000</td><td>$0</td></tr>
-    <tr><td>MAR</td><td>$3,200</td><td>$0</td></tr><tr><td>ABR</td><td>$3,200</td><td>$0</td></tr>
-    <tr><td>MAY</td><td>$3,400</td><td>$0</td></tr><tr><td>JUN</td><td>$3,400</td><td>$0</td></tr>
-    <tr><td>JUL</td><td>$3,500</td><td>$0</td></tr><tr><td>AGO</td><td>$3,500</td><td>$0</td></tr>
-    <tr><td>SEP</td><td>$3,500</td><td>$0</td></tr><tr><td>OCT</td><td>$3,500</td><td>$0</td></tr>
-    <tr><td>NOV</td><td>$3,500</td><td>$0</td></tr><tr><td>DIC</td><td>$3,500</td><td>$2,575</td></tr>
-  </table><div class="row" style="padding:8px 0"><button class="btn sm ghost">Restablecer</button><button class="btn sm">Guardar</button></div></div>
-  <h2>Real</h2>
-  <div class="grid3">
-    <div class="card"><div class="lbl">Ventas</div><b class="pos">$2,575</b></div>
-    <div class="card"><div class="lbl">Egresos</div><b class="neg">$3,106.50</b></div>
-    <div class="card"><div class="lbl">Profit</div><b class="neg">-$531.50</b></div>
+  <div class="tabset">
+  <div class="tabs" data-tabs="financiero">
+    <button class="tab on" data-pane="fin-meta">Meta de venta</button>
+    <button class="tab" data-pane="fin-pre">Presupuesto</button>
+    <button class="tab" data-pane="fin-real">Real</button>
+    <button class="tab" data-pane="fin-ana">Análisis vs presupuesto</button>
+    <button class="tab" data-pane="fin-flu">Flujo de efectivo</button>
+    <button class="tab" data-pane="fin-ly">El año anterior</button>
+    <button class="tab" data-pane="fin-com">Pago de comisiones</button>
   </div>
-  <div class="card"><b class="lil">Análisis de la IA</b><p style="font-size:13px;margin-top:6px">Este mes los egresos superan las ventas por $531.50. La renta y el proveedor de color son el 85% del gasto: revisa esos dos primero.</p></div>
-  <div class="card row between"><span>Flujo</span><span class="mini">No hay movimientos</span></div>
-  <div class="card row between"><span>Año anterior</span><span class="mini">Todo en $0</span></div>
-  <div class="card row between"><span>Pago de comisiones</span><b>$644 a pagar</b></div>
+  <div class="pane on" id="pane-fin-meta">
+    <div class="card"><b>Meta de venta</b><div class="mini">Asistente de 6 pasos</div>
+      <div class="bar"><i style="width:73.6%"></i></div><div class="mini"><b class="lil">73.6%</b> de avance</div>
+      <div style="margin-top:8px;line-height:2;font-size:13px">
+      1 · Ventas del mes (Actual: $2,575.00)<br>
+      2 · Ventas del mes (Proyección: $2,575.00)<br>
+      3 · Meta mensual (Objetivo: $3,500.00)<br>
+      4 · Meta diaria (Objetivo: $112.90)<br>
+      5 · Ticket promedio (Objetivo: $650.00)<br>
+      6 · Cliente de hoy (Objetivo: 1)</div>
+      <div class="mini" style="margin-top:6px">Proyección calculada a partir de los datos de diciembre y de tu meta de venta mensual.</div>
+      <div style="margin-top:10px"><button class="btn sm">Guardar</button></div></div>
+  </div>
+  <div class="pane" id="pane-fin-pre">
+    <div class="card"><b>Presupuesto 2026</b><div class="mini">Precios y datos de muestra · Desliza para ver ENE–DIC</div>
+      <div style="margin-top:8px"><div class="gridwrap"><table class="agrid" style="min-width:680px"><tr><th></th><th>ENE</th><th>FEB</th><th>MAR</th><th>ABR</th><th>MAY</th><th>JUN</th><th>JUL</th><th>AGO</th><th>SEP</th><th>OCT</th><th>NOV</th><th>DIC</th></tr><tr><td><b>Ventas y caja</b></td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td><td>$3,500.00</td></tr><tr><td><b>Gastos fijos</b></td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td><td>$2,920.00</td></tr><tr><td><b>Personal y comisiones</b></td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td><td>$650.00</td></tr><tr><td><b>Impuestos y financieros</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td></tr><tr><td><b>Inventario y operación</b></td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td><td>$200.00</td></tr><tr><td><b>Total egresos</b></td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td><td>$3,770.00</td></tr><tr><td><b>Saldo (Profit)</b></td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td><td>-$270.00</td></tr></table></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm ghost">Restablecer</button><button class="btn sm">Guardar</button></div></div>
+  </div>
+  <div class="pane" id="pane-fin-real">
+    <div class="grid2">
+      <div class="card"><div class="lbl">Ventas totales</div><div class="big pos">$2,575.00</div></div>
+      <div class="card"><div class="lbl">Egresos totales</div><div class="big neg">$3,106.50</div></div>
+      <div class="card"><div class="lbl">Margen</div><div class="big neg">-$531.50</div></div>
+      <div class="card"><div class="lbl">Profit del mes</div><div class="big neg">-$531.50</div></div>
+    </div>
+    <div class="card"><b>Real 2026</b><div class="mini">Año 2026 · Mes DIC · Desliza para ver ENE–DIC</div>
+      <div style="margin-top:8px"><div class="gridwrap"><table class="agrid" style="min-width:680px"><tr><th></th><th>ENE</th><th>FEB</th><th>MAR</th><th>ABR</th><th>MAY</th><th>JUN</th><th>JUL</th><th>AGO</th><th>SEP</th><th>OCT</th><th>NOV</th><th>DIC</th></tr><tr><td><b>Ventas y caja</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$2,575.00</td></tr><tr><td><b>Gastos fijos</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$2,920.00</td></tr><tr><td><b>Personal y comisiones</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td></tr><tr><td><b>Impuestos y financieros</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td></tr><tr><td><b>Inventario y operación</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$186.50</td></tr><tr><td><b>Total egresos</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$3,106.50</td></tr><tr><td><b>Saldo (Profit)</b></td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>$0.00</td><td>-$531.50</td></tr></table></div></div></div>
+  </div>
+  <div class="pane" id="pane-fin-ana">
+    <div class="card"><div class="lbl">Ventas reales vs Presupuesto</div><b>$2,575.00 vs $0.00</b><div class="mini">Diferencia $2,575.00 (+100%)</div></div>
+    <div class="card"><div class="lbl">Egresos reales vs Presupuesto</div><b>$3,106.50 vs $0.00</b><div class="mini">Diferencia $3,106.50 (+100%)</div></div>
+    <div class="card"><div class="lbl">Profit real vs Presupuesto</div><b class="neg">-$531.50 vs $0.00</b><div class="mini">Diferencia -$531.50 (-100%)</div></div>
+    <div class="card" style="padding:6px 12px"><table>
+      <tr><th>Categoría</th><th>Real</th><th>Presupuesto</th><th>Diferencia</th></tr>
+      <tr><td>Ventas y caja</td><td>$2,575.00</td><td>$0.00</td><td class="pos">+$2,575.00</td></tr>
+      <tr><td>Gastos fijos</td><td>$2,920.00</td><td>$0.00</td><td class="neg">+$2,920.00</td></tr>
+      <tr><td>Inventario y operación</td><td>$186.50</td><td>$0.00</td><td class="neg">+$186.50</td></tr>
+      <tr><td>Saldo (Profit)</td><td>-$531.50</td><td>$0.00</td><td class="neg">-$531.50</td></tr>
+    </table></div>
+    <div class="card"><b class="lil">Análisis de la IA</b><p style="font-size:13px;margin-top:6px">Analiza tu negocio con IA para recibir recomendaciones de crecimiento. Con presupuesto en $0.00, toda diferencia sale al 100%: carga tu presupuesto para una lectura real.</p></div>
+  </div>
+  <div class="pane" id="pane-fin-flu">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Saldo final</div><b>$0.00</b></div>
+      <div class="card"><div class="lbl">Ingresos</div><b>$0.00</b></div>
+      <div class="card"><div class="lbl">Egresos</div><b>$0.00</b></div>
+    </div>
+    <div class="empty">No hay movimientos registrados en este mes.</div>
+    <div class="mini" style="margin-top:6px">Año 2026 · Mes DIC</div>
+  </div>
+  <div class="pane" id="pane-fin-ly">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Ventas del mes anterior</div><b>$0.00</b></div>
+      <div class="card"><div class="lbl">Egresos del mes anterior</div><b>$0.00</b></div>
+      <div class="card"><div class="lbl">Margen del mes anterior</div><b>$0.00</b></div>
+    </div>
+    <div class="empty">No hay datos del mes anterior para comparar.</div>
+  </div>
+  <div class="pane" id="pane-fin-com">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Comisiones a pagar</div><b class="neg">$644.00</b></div>
+      <div class="card"><div class="lbl">Comisiones pagadas</div><b class="pos">$0.00</b></div>
+      <div class="card"><div class="lbl">Pendientes</div><b class="amb">$644.00</b></div>
+    </div>
+    <div class="tabs"><button class="tab on">Pendientes</button><button class="tab">Pagadas</button><button class="tab">Todas</button></div>
+    <div class="card row between"><div><b>Valentina Ríos</b><div class="mini">25% de sus ventas</div></div><div class="row"><b>$241.50</b><button class="btn sm">Pagar comisión</button></div></div>
+    <div class="card row between"><div><b>Camila Duarte</b><div class="mini">25% de sus ventas</div></div><div class="row"><b>$188.00</b><button class="btn sm">Pagar comisión</button></div></div>
+    <div class="card row between"><div><b>Sofía Herrera</b><div class="mini">25% de sus ventas</div></div><div class="row"><b>$129.50</b><button class="btn sm">Pagar comisión</button></div></div>
+    <div class="card row between"><div><b>Daniela Paz</b><div class="mini">25% de sus ventas</div></div><div class="row"><b>$85.00</b><button class="btn sm">Pagar comisión</button></div></div>
+  </div>
+  </div>
 </section>
 
 <!-- SISTEMA -->
 <section class="view" id="v-sistema">
   <h1>Sistema</h1>
+  <div class="tabset">
   <div class="tabs" data-tabs="sistema">
     <button class="tab on" data-pane="ajustes">Ajustes</button>
     <button class="tab" data-pane="record">Recordatorios</button>
   </div>
   <div class="pane on" id="pane-ajustes">
-    <div class="tabs"><button class="tab on">General</button><button class="tab">Perfil</button><button class="tab">Personal</button><button class="tab">Facturación</button><button class="tab">Pago</button></div>
-    <div class="card">
-      <label>Nombre del salón</label><input value="Studio Bella">
-      <label>Correo</label><input value="hola@studiobella.com">
-      <label>Teléfono</label><input value="+1 (809) 555-0142">
-      <label>Dirección</label><input value="Av. Winston Churchill 123, Santo Domingo, RD">
-      <label>Zona horaria</label><select><option>America/New_York</option><option>America/Santo_Domingo</option></select>
-      <label>Moneda</label><select><option>USD</option></select>
-      <label>Impuesto %</label><input type="number" value="7">
-      <label>Idioma</label><select><option>Español</option><option>English</option><option>Português</option></select>
-      <label>Horario</label>
-      <div class="mini" style="line-height:1.9">Lun–Vie 09:00–18:00<br>Sáb 09:00–14:00<br>Dom Cerrado</div>
-      <div style="margin-top:10px"><button class="btn">Guardar</button></div>
+    <div class="tabset">
+    <div class="tabs" data-tabs="sistema-sub">
+      <button class="tab on" data-pane="sis-gen">General</button>
+      <button class="tab" data-pane="sis-per">Perfil</button>
+      <button class="tab" data-pane="sis-staff">Personal</button>
+      <button class="tab" data-pane="sis-fac">Facturación</button>
+      <button class="tab" data-pane="sis-pago">Pago</button>
     </div>
-    <div class="card"><b>Facturación</b><div class="mini" style="margin:6px 0">Salón Pro $59/mes · Sin suscripción activa. También aceptamos Zelle / USDT.</div></div>
-    <h2>Pago</h2>
-    <div class="card row between"><div><b>Stripe</b><div class="mini">Cobros con tarjeta</div></div><button class="btn sm">Conectar Stripe</button></div>
-    <div class="card row between"><div><b>Square</b><div class="mini">Terminal y tarjetas</div></div><span class="tag">Próximamente</span></div>
-    <div class="card row between"><div><b>SumUp</b><div class="mini">Terminal</div></div><span class="tag">Próximamente</span></div>
+    <div class="pane on" id="pane-sis-gen">
+      <div class="card">
+        <label>Nombre del negocio</label><input value="Studio Bella">
+        <label>Correo electrónico</label><input value="hola@studiobella.com">
+        <label>Teléfono</label><input value="+1 (809) 555-0142">
+        <label>Dirección</label><input value="Calle 123, Zona Colonial, Santo Domingo, República Dominicana">
+        <label>Zona horaria</label><select><option>America/New_York</option><option>America/Santo_Domingo</option></select>
+        <label>Moneda</label><select><option>USD - Dólar estadounidense</option></select>
+        <label>Impuesto (%)</label><input type="number" value="7">
+        <label>Idioma</label><select><option>Español</option><option>English</option><option>Português</option></select>
+        <label>Horario</label>
+        <div class="mini" style="line-height:1.9">Lunes a viernes 09:00–18:00<br>Sábado 09:00–14:00<br>Domingo Cerrado</div>
+        <div style="margin-top:10px"><button class="btn">Guardar cambios</button></div>
+      </div>
+    </div>
+    <div class="pane" id="pane-sis-per">
+      <div class="card">
+        <div class="row between"><span class="lbl">Rol</span><b>Dueño</b></div>
+        <div class="row between" style="margin-top:6px"><span class="lbl">Negocio</span><b>Studio Bella</b></div>
+        <div class="row between" style="margin-top:6px"><span class="lbl">Ubicación</span><span style="font-size:12px;text-align:right">Calle 123, Zona Colonial,<br>Santo Domingo, RD</span></div>
+        <label style="display:block;margin-top:12px">Nombre completo</label><input value="Usuario" readonly>
+        <label>Correo electrónico</label><input value="owner@demo.local" disabled>
+        <label>Teléfono</label><input value="+1 305 555 0100" readonly>
+        <div style="margin-top:6px"><button class="btn">Guardar</button></div>
+      </div>
+    </div>
+    <div class="pane" id="pane-sis-staff">
+      <div id="sisstaff"></div>
+      <button class="btn" style="width:100%">Agregar personal</button>
+    </div>
+    <div class="pane" id="pane-sis-fac">
+      <div class="card"><b>Tu plan</b>
+        <div class="row between" style="margin-top:8px"><span>Salón Pro</span><b>$59.00/mes</b></div>
+        <div class="row between" style="margin-top:4px"><span>Estado</span><span class="tag r">Sin suscripción</span></div>
+        <div style="margin-top:10px"><button class="btn sm ghost">Tu suscripción</button></div>
+        <p class="mini" style="margin-top:10px">Pago Móvil, Zelle y USDT. Solo para clientes en Venezuela: tu pago se valida manualmente. Los cobros internacionales se procesan con tu proveedor de pago habitual.</p>
+        <div style="margin-top:8px"><span class="lil" style="font-size:13px;text-decoration:underline">Pagar mi plan</span></div></div>
+    </div>
+    <div class="pane" id="pane-sis-pago">
+      <div class="card"><b>Pagos en línea</b>
+        <div class="row between" style="margin-top:10px"><div><b>Stripe</b><div class="mini">Cobros con tarjeta en línea</div></div><button class="btn sm">Conectar Stripe</button></div>
+        <div class="row between" style="margin-top:12px"><div><b>Square</b><div class="mini">Terminal y tarjetas</div></div><span class="tag">Próximamente</span></div>
+        <div class="row between" style="margin-top:12px"><div><b>SumUp</b><div class="mini">Terminal</div></div><span class="tag">Próximamente</span></div>
+      </div>
+      <div class="card" style="padding:4px 14px">
+        <div class="faq" onclick="this.classList.toggle('open')"><b style="font-size:14px">¿Cómo funciona Stripe?</b><div class="a">Conectas tu cuenta de Stripe y los cobros en línea llegan directo a tu banco.</div></div>
+        <div class="faq" onclick="this.classList.toggle('open')"><b style="font-size:14px">¿Cómo funciona Square?</b><div class="a">Square llegará próximamente como terminal y cobro con tarjeta.</div></div>
+        <div class="faq" onclick="this.classList.toggle('open')"><b style="font-size:14px">¿Cómo funciona SumUp?</b><div class="a">SumUp llegará próximamente como terminal de cobro.</div></div>
+      </div>
+    </div>
+    </div>
   </div>
   <div class="pane" id="pane-record">
     <div class="card">
+      <div class="sub" style="margin-bottom:12px">Configura los recordatorios automáticos de citas.</div>
       <div class="row between"><span>Recordatorio 24 h antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
       <div class="row between" style="margin-top:12px"><span>Recordatorio 2 h antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
       <div class="row between" style="margin-top:12px"><span>Recordatorio 30 min antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
       <div class="row between" style="margin-top:12px"><span>Confirmación de cita</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
-      <div class="row between" style="margin-top:12px"><span>Agradecimiento post-visita</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
-      <label style="display:block;margin-top:14px">Canal</label>
-      <select><option>WhatsApp</option><option>SMS</option><option>Correo</option></select>
+      <div class="row between" style="margin-top:12px"><span>Agradecimiento posterior</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <label style="display:block;margin-top:14px">Canal preferido</label>
+      <select><option>WhatsApp</option><option>SMS</option><option>Email</option><option>WhatsApp + SMS</option></select>
       <label>Enviar a</label>
-      <select><option>Cliente y estilista</option><option>Solo cliente</option><option>Solo estilista</option></select>
+      <select><option>Cliente y estilista</option><option>Cliente</option><option>Estilista</option></select>
     </div>
+  </div>
   </div>
 </section>
 
@@ -422,6 +671,13 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
   <div class="card"><b>Contacto</b><div class="mini" style="line-height:1.9;margin-top:6px">office@easybeautyai.com<br>+1 (561) 664-4119<br>Lun–Vie 9–6 ET</div></div>
 </section>
 </main>
+</div>
+
+<!-- NOTIFICACIONES -->
+<div class="overlay" id="ov-notif" style="z-index:65">
+  <div class="ovhead"><b>Notificaciones</b><div class="hsp"></div><button class="iconbtn" onclick="closeNotif()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="ovbody"><div class="empty">No tienes notificaciones por ahora</div><div class="mini" style="text-align:center;margin-top:8px">Cargando recordatorios…</div>
+  <div style="margin-top:12px"><button class="btn ghost" disabled style="opacity:.5;width:100%">Marcar todo como leído</button></div></div>
 </div>
 
 <!-- MAS SHEET -->
@@ -453,7 +709,7 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
       <div id="cmdlist"></div>
     </div>
   </div>
-  <div style="padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;background:#150826">
+  <div style="padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;background:#2a1545">
     <input id="chatin" placeholder="Escribe tu mensaje…" style="margin:0;flex:1">
     <button class="btn" onclick="sendChat()">Enviar</button>
   </div>
@@ -464,11 +720,16 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 <script>
 var STAFF=["Valentina Ríos","Camila Duarte","Sofía Herrera","Daniela Paz","Martín Vega"];
 var CATS={pend:"pend",done:"done",purp:"purp"};
+var agFilter="all";
 var citas=[
- {h:9,s:0,t:"María González — Color completo",c:"done"},
- {h:10,s:1,t:"Ana Rodríguez — Balayage",c:"done"},
- {h:12,s:2,t:"Carmen López — Corte de dama",c:"done"},
- {h:15,s:0,t:"Lucía Fernández — Tratamiento",c:"pend"}
+ {d:21,s:0,h:9,m:0,dur:90,t:"María González — Color completo",st:"done"},
+ {d:21,s:1,h:10,m:30,dur:120,t:"Ana Rodríguez — Balayage",st:"done"},
+ {d:21,s:2,h:13,m:0,dur:60,t:"Carmen López — Corte de dama",st:"done"},
+ {d:21,s:0,h:15,m:0,dur:90,t:"Lucía Fernández — Tratamiento",st:"pend"},
+ {d:22,s:3,h:10,m:0,dur:60,t:"Elena Vargas — Corte + blower",st:"pend"},
+ {d:23,s:1,h:11,m:0,dur:90,t:"Paula Núñez — Tinte raíz",st:"pend"},
+ {d:24,s:4,h:12,m:0,dur:45,t:"Diana Castro — Blower / Secado",st:"done"},
+ {d:26,s:2,h:9,m:30,dur:120,t:"Rosa Martínez — Balayage",st:"pend"}
 ];
 var NAVL={ES:["Inicio","Agenda","Asistente","Venta","Más"],EN:["Home","Agenda","Assistant","Sale","More"],PT:["Início","Agenda","Assistente","Venda","Mais"]};
 var curLang="ES";
@@ -483,38 +744,87 @@ function closeSheet(){document.getElementById("sheet").classList.remove("on")}
 function openSheet(){document.getElementById("sheet").classList.add("on")}
 function openAsistente(){document.getElementById("ov-asistente").classList.add("on")}
 function closeOv(){document.getElementById("ov-asistente").classList.remove("on")}
+function openNotif(){document.getElementById("ov-notif").classList.add("on")}
+function closeNotif(){document.getElementById("ov-notif").classList.remove("on")}
 function toggleForm(){var f=document.getElementById("citaform");f.style.display=(f.style.display==="none"||!f.style.display)?"block":"none"}
 function fakeRecord(el){el.style.transform="scale(1.12)";setTimeout(function(){el.style.transform=""},600);
   addBubble("Comando de voz de muestra: en la app real aquí hablarías y el asistente responde.","bot")}
 
+function fmtT(h,m){return h+":"+(m<10?"0"+m:m)}
+function citaBlk(c){
+  var end=c.h*60+c.m+c.dur, eh=Math.floor(end/60), em=end%60;
+  var cls=c.st==="done"?"done":(c.st==="pend"?"pend":(c.st==="cancel"?"canc":"purp"));
+  return '<div class="blk '+cls+'">'+fmtT(c.h,c.m)+"\u2013"+fmtT(eh,em)+"<br>"+c.t+"</div>";
+}
 function buildAgenda(){
   var t=document.getElementById("agrid"),html="<tr><th>Hora</th>";
   STAFF.forEach(function(s){html+="<th>"+s+"</th>"});
   html+="</tr>";
-  for(var h=9;h<=18;h++){
-    html+="<tr><td><b>"+h+":00</b></td>";
+  for(var mins=9*60;mins<=18*60;mins+=30){
+    var h=Math.floor(mins/60), m=mins%60;
+    html+="<tr><td><b>"+fmtT(h,m)+"</b></td>";
     for(var s=0;s<STAFF.length;s++){
       var cell="";
-      citas.forEach(function(c){if(c.h===h&&c.s===s)cell='<div class="blk '+c.c+'">'+c.t+"</div>"});
-      html+="<td>"+cell+"</td>";
+      citas.forEach(function(c){
+        if(c.d===21&&c.s===s&&c.h===h&&c.m===m&&(agFilter==="all"||c.st===agFilter))cell=citaBlk(c);
+      });
+      html+="<td>"+(cell||'<span style="color:#4a2d78">+</span>')+"</td>";
     }
     html+="</tr>";
   }
   t.innerHTML=html;
 }
+function setTxt(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
+function countSt(st){return citas.filter(function(c){return c.d===21&&c.st===st}).length}
+function updateStats(){
+  var n=citas.filter(function(c){return c.d===21}).length;
+  setTxt("stat-citas",n);setTxt("stat-pend",countSt("pend"));setTxt("stat-done",countSt("done"));setTxt("stat-noshow",countSt("noshow"));setTxt("stat-cancel",countSt("cancel"));
+  setTxt("res-citas",n);setTxt("res-pend",countSt("pend"));setTxt("res-done",countSt("done"));setTxt("res-noshow",countSt("noshow"));setTxt("res-cancel",countSt("cancel"));
+}
+var DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+function buildSemana(){
+  var html="";
+  for(var d=21;d<=27;d++){
+    var list=citas.filter(function(c){return c.d===d});
+    html+='<div class="card"><div class="row between"><b>'+DIAS[d-21]+" "+d+" dic</b>"+(d===21?'<span class="tag b">Hoy</span>':"")+"</div>";
+    if(!list.length)html+='<div class="mini" style="margin-top:6px">Sin citas</div>';
+    list.forEach(function(c){
+      var col=c.st==="done"?"#047857":(c.st==="pend"?"#1d4ed8":(c.st==="cancel"?"#b91c1c":"#4c2a7a"));
+      html+='<span class="wkchip" style="background:'+col+'">'+fmtT(c.h,c.m)+" · "+c.t+" · "+STAFF[c.s].split(" ")[0]+"</span>";
+    });
+    html+="</div>";
+  }
+  document.getElementById("semwrap").innerHTML=html;
+}
+var MESX={5:1,8:2,12:1,15:3,18:1,19:2};
+function buildMes(){
+  var counts={};
+  citas.forEach(function(c){counts[c.d]=(counts[c.d]||0)+1});
+  Object.keys(MESX).forEach(function(k){counts[k]=(counts[k]||0)+MESX[k]});
+  var html='<div class="mgrid"><div class="dow">LUN</div><div class="dow">MAR</div><div class="dow">MIÉ</div><div class="dow">JUE</div><div class="dow">VIE</div><div class="dow">SÁB</div><div class="dow">DOM</div></div><div class="mgrid">';
+  html+='<div class="mday off"></div>';
+  for(var d=1;d<=31;d++){
+    var n=counts[d]||0, dots="";
+    for(var i=0;i<n;i++)dots+='<span style="color:'+(i%2?"#f472b6":"#c4a6f5")+'">\u25cf</span>';
+    html+='<div class="mday'+(d===21?" today":"")+'"><b>'+d+"</b>"+(n?'<div class="mdots">'+dots+'</div><div class="mini">'+n+(n===1?" cita":" citas")+"</div>":"")+"</div>";
+  }
+  html+="</div>";
+  document.getElementById("meswrap").innerHTML=html;
+}
 function saveCita(){
   var cli=document.getElementById("f-cliente").value||"Cliente nuevo";
   var srv=document.getElementById("f-servicio").value;
-  var hora=parseInt(document.getElementById("f-hora").value.split(":")[0],10);
+  var fp=document.getElementById("f-fecha").value.split("-");
+  var day=fp.length===3?parseInt(fp[2],10):21; if(isNaN(day))day=21;
+  var tp=document.getElementById("f-hora").value.split(":");
+  var hh=parseInt(tp[0],10), mm=parseInt(tp[1]||"0",10);
+  if(isNaN(hh))hh=10; if(isNaN(mm))mm=0;
+  var dur=parseInt(document.getElementById("f-dur").value,10); if(isNaN(dur)||dur<=0)dur=60;
   var emp=document.getElementById("f-emp").value;
   var est=document.getElementById("f-estado").value;
-  var cls=est==="Realizada"?"done":(est==="Pendiente"?"pend":"purp");
-  if(isNaN(hora)||hora<9||hora>18)hora=10;
-  citas.push({h:hora,s:STAFF.indexOf(emp),t:cli+" — "+srv,c:cls});
-  buildAgenda();
-  var n=parseInt(document.getElementById("stat-citas").textContent,10)+1;
-  document.getElementById("stat-citas").textContent=n;
-  if(est==="Pendiente")document.getElementById("stat-pend").textContent=parseInt(document.getElementById("stat-pend").textContent,10)+1;
+  var st=est==="Realizada"?"done":(est==="Pendiente"?"pend":(est==="Cancelada"?"cancel":"noshow"));
+  citas.push({d:day,s:STAFF.indexOf(emp),h:hh,m:mm,dur:dur,t:cli+" \u2014 "+srv,st:st});
+  buildAgenda(); buildSemana(); buildMes(); updateStats();
   toggleForm();
 }
 function addBubble(txt,who){
@@ -528,7 +838,7 @@ function sendChat(){
   i.value="";
 }
 
-/* Tabs */
+/* Tabs — scoped to the nearest .tabset so nested groups never touch each other */
 document.querySelectorAll("[data-tabs]").forEach(function(group){
   if(group.closest(".overlay"))return;
   group.querySelectorAll(".tab").forEach(function(tab){
@@ -536,8 +846,10 @@ document.querySelectorAll("[data-tabs]").forEach(function(group){
       group.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")});
       tab.classList.add("on");
       var pane=tab.dataset.pane;if(!pane)return;
-      var sec=group.closest("section")||document;
-      sec.querySelectorAll(".pane").forEach(function(p){p.classList.remove("on")});
+      var box=group.closest(".tabset")||group.closest("section")||document.body;
+      box.querySelectorAll(".pane").forEach(function(p){
+        if(p.closest(".tabset")===box)p.classList.remove("on");
+      });
       var el=document.getElementById("pane-"+pane);if(el)el.classList.add("on");
     });
   });
@@ -545,8 +857,17 @@ document.querySelectorAll("[data-tabs]").forEach(function(group){
 /* Asistente tabs live in overlay, handle separately */
 document.querySelectorAll("#ov-asistente [data-tabs] .tab").forEach(function(tab){
   tab.addEventListener("click",function(){
+    document.querySelectorAll("#ov-asistente [data-tabs] .tab").forEach(function(x){x.classList.remove("on")});
+    tab.classList.add("on");
     document.querySelectorAll("#ov-asistente .pane").forEach(function(p){p.classList.remove("on")});
     var el=document.getElementById("pane-"+tab.dataset.pane);if(el)el.classList.add("on");
+  });
+});
+/* Agenda status filter chips */
+document.querySelectorAll(".fchip").forEach(function(ch){
+  ch.addEventListener("click",function(){
+    document.querySelectorAll(".fchip").forEach(function(x){x.classList.remove("on")});
+    ch.classList.add("on"); agFilter=ch.dataset.f; buildAgenda();
   });
 });
 /* Language chips */
@@ -591,6 +912,7 @@ function buildNav(){
 }
 
 /* Data lists */
+var SERVS=[["Color completo","Color","120 min","$800"],["Balayage","Color","180 min","$650"],["Tinte raíz","Color","90 min","$320"],["Mechas / Highlights","Color","150 min","$520"],["Decoloración","Color","120 min","$480"],["Corte de dama","Corte","60 min","$150"],["Corte + blower","Corte","90 min","$210"],["Corte caballero","Corte","45 min","$65"]];
 var TICKETS=[["F-001","María González","Efectivo","10:15","$650","Cobrado"],["F-002","Ana Rodríguez","Tarjeta","11:40","$500","Cobrado"],["F-003","Carmen López","Efectivo","13:05","$425","Cobrado"],["F-004","Lucía Fernández","Efectivo","15:20","$809.50","Cobrado"],["F-005","Rosa Martínez","Efectivo","16:45","$190.80","Pendiente"]];
 document.getElementById("ticketlist").innerHTML=TICKETS.map(function(t){
   return '<div class="card row between"><div><b>'+t[0]+" · "+t[1]+'</b><div class="mini">'+t[2]+" · "+t[3]+'</div></div><div style="text-align:right"><b>'+t[4]+'</b><div><span class="tag '+(t[5]==="Cobrado"?"g":"r")+'">'+t[5]+"</span></div></div></div>"}).join("");
@@ -601,10 +923,18 @@ var PRODS=[["Tinte profesional 7.0","Color",24,"$18.50"],["Tinte profesional 6.1
 document.getElementById("prodlist").innerHTML=PRODS.map(function(p,i){
   var low=p[2]<=2;
   return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+p[1]+" · Costo unitario "+p[3]+'</div></div><div style="text-align:right"><b>'+p[2]+" en stock</b>"+(low?'<div><span class="tag r">Bajo stock</span></div>':"")+"</div></div>"}).join("");
-document.getElementById("servlist").innerHTML=PRICES.slice(0,7).map(function(p){
+document.getElementById("servlist").innerHTML=SERVS.map(function(p){
   return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+p[1]+" · "+p[2]+'</div></div><b class="lil">'+p[3]+"</b></div>"}).join("");
+var SKUS=["EB-COL-01","EB-COL-02","EB-DEC-03","EB-KER-04","EB-SHA-05","EB-CON-06","EB-MAS-07","EB-ARG-08","EB-GUA-09","EB-ALU-10"];
+var insEl=document.getElementById("insumolist");
+if(insEl)insEl.innerHTML=PRODS.map(function(p,i){
+  var tipo=(p[1]==="Retail")?"Retail":"Servicio";
+  return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+SKUS[i]+" · "+tipo+" · "+p[1]+'</div></div><b class="lil">'+p[3]+"</b></div>"}).join("");
 document.getElementById("stafflist").innerHTML=[["Valentina Ríos","Estilista senior"],["Camila Duarte","Colorista"],["Sofía Herrera","Estilista"],["Daniela Paz","Manicurista"],["Martín Vega","Barbero"]].map(function(s){
   return '<div class="card row"><div class="avatar">'+s[0].split(" ").map(function(w){return w[0]}).join("")+'</div><div><b>'+s[0]+'</b><div class="mini">'+s[1]+" · Activo</div></div></div>"}).join("");
+var sisEl=document.getElementById("sisstaff");
+if(sisEl)sisEl.innerHTML=[["Estilista 1","Estilista","+1 305 555 0111"],["Colorista 1","Colorista","+1 305 555 0122"],["Estilista 2","Estilista","+1 305 555 0133"],["Asistente 1","Asistente","+1 305 555 0144"],["Gerente 1","Gerente","+1 305 555 0155"]].map(function(s){
+  return '<div class="card row"><div class="avatar">'+s[0].split(" ").map(function(w){return w[0]}).join("")+'</div><div style="flex:1"><b>'+s[0]+'</b><div class="mini">'+s[1]+" · "+s[2]+'</div></div><button class="btn sm ghost">Editar personal</button><button class="btn sm" style="background:#b91c1c">Eliminar</button></div>'}).join("");
 var CLIENTS=[["María González","+1 (809) 555-0111","nov 2025","$1,700","Color completo",true],["Ana Rodríguez","+1 (809) 555-0122","dic 2026","$500","Balayage",false],["Carmen López","+1 (809) 555-0133","dic 2026","$425","Corte de dama",false],["Lucía Fernández","+1 (809) 555-0144","dic 2026","$809.50","Tratamiento",false],["Rosa Martínez","+1 (809) 555-0155","dic 2026","$190.80","Balayage",false],["Elena Vargas","+1 (809) 555-0166","dic 2026","$210","Corte + blower",false],["Paula Núñez","+1 (809) 555-0177","dic 2026","$320","Tinte raíz",false],["Diana Castro","+1 (809) 555-0188","dic 2026","$65","Blower / Secado",false]];
 document.getElementById("clientlist").innerHTML=CLIENTS.map(function(c){
   return '<div class="card row"><div class="avatar">'+c[0].split(" ").map(function(w){return w[0]}).join("")+'</div><div style="flex:1"><b>'+c[0]+"</b>"+(c[5]?'<span class="star"> ★</span>':"")+'<div class="mini">'+c[1]+" · desde "+c[2]+'</div><div class="mini">Último servicio: '+c[4]+"</div></div><b>"+c[3]+"</b></div>"}).join("");
@@ -618,7 +948,7 @@ var CMDS=[["Ventas y dinero",60],["Citas",40],["Clientes",29],["Inventario y cat
 document.getElementById("cmdlist").innerHTML=CMDS.map(function(c){
   return '<div class="card row between"><b>'+c[0]+'</b><span class="tag">'+c[1]+" comandos</span></div>"}).join("");
 
-buildNav(); buildAgenda();
+buildNav(); buildAgenda(); buildSemana(); buildMes(); updateStats();
 </script>
 </body>
 </html>
