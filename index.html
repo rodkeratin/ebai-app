@@ -265,6 +265,92 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 .cmdbd a{color:#6d28d9;font-weight:700;cursor:pointer;display:inline-block;margin-top:6px}
 @media(max-width:1023px){.asstwrap{padding:0;align-items:stretch}.asstpanel{width:100%;height:100%;border-radius:0}}
 </style>
+<style>
+/* ===== ASISTENTE v5: brain lab — meter, routing labels, strips, speak, conv ===== */
+#astmeter{flex:none;padding:7px 16px;font-size:11px;font-weight:600;color:#7a6f92;background:#faf8fe;border-bottom:1px solid #f0ebfa}
+#astmeter.warn{color:#b45309;background:#fdf6ec}
+#astmeter.closed{color:#b91c1c;background:#fdf0f0}
+.abub{position:relative}
+.abub.bot{padding-right:42px}
+.escbtn{position:absolute;top:7px;right:7px;display:flex;align-items:center;gap:5px;background:#fff;border:1px solid #e2d9f4;color:#4c2a7a;border-radius:999px;padding:4px 7px;cursor:pointer;font-family:inherit}
+.escbtn svg{width:14px;height:14px}
+.esc-txt{display:none;font-size:11px;font-weight:700}
+.abstrip{border-top:1px solid #e4dcf5;margin-top:9px;padding-top:8px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.abstrip .st span{display:block;font-size:9px;letter-spacing:1px;font-weight:800;opacity:.6}
+.abstrip .st b{font-size:13.5px}
+.ablink{margin-left:auto;background:none;border:none;color:#6d28d9;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;padding:2px 0}
+.abroute{font-size:10.5px;color:#a08ec4;margin:-5px 0 10px 6px;font-weight:600}
+.working .wdots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:4px;vertical-align:middle;animation:wb 1s infinite}
+.working .wdots i:nth-child(2){animation-delay:.18s}
+.working .wdots i:nth-child(3){animation-delay:.36s}
+@keyframes wb{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.govchips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.govchips button{background:#fff;border:1px solid #d8d0ea;color:#4c2a7a;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.astconv{display:flex;align-items:center;gap:9px;padding:2px 2px 10px;flex:none}
+.convbtn{background:#f1edf9;border:1px solid #ddd5ee;color:#5b4a7d;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.convbtn.on{background:#4c2a7a;color:#fff;border-color:#4c2a7a}
+.convhint{font-size:11px;color:#9a8bb8}
+.spktgl.on{background:#4c2a7a!important;color:#fff!important;border-color:#4c2a7a!important}
+.cmdbd div{cursor:pointer}
+.listening{animation:micp 1.1s ease-in-out infinite!important}
+@keyframes micp{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}50%{box-shadow:0 0 0 10px rgba(220,38,38,0)}}
+.onlymob{display:none}
+.astinm{display:none}
+.asthdm{display:none}
+@media(max-width:1023px){
+ .deskonly{display:none!important}
+ .onlymob{display:block}
+ #astchipsm{display:flex}
+ #pmcmd{display:flex;flex-direction:column;min-height:0;flex:1}
+ #asthdm{display:flex;align-items:center;gap:9px;padding:13px 16px;border-bottom:1px solid #33205c;flex:none}
+ #astinm{display:flex;align-items:flex-end;gap:10px;padding:12px 14px;border-top:1px solid #33205c;flex:none}
+ .asstpanel{background:#1a0b2e;color:#f4efff}
+ #ov-asistente .tabs{background:#2a1545}
+ #ov-asistente .tab{color:#b3a1dd}
+ #ov-asistente .tab.on{background:#6d28d9;color:#fff}
+ #astmeter{background:#22103f;color:#c4aef0;border-bottom-color:#33205c}
+ #astmeter.warn{color:#fbbf24;background:#2a1a08}
+ #astmeter.closed{color:#fca5a5;background:#2a0d12}
+ .astchip{background:transparent;border-color:#5b4396;color:#e9e1ff}
+ .abub.bot{background:#2a1545;color:#f4efff;max-width:94%;border-radius:18px;border-bottom-left-radius:6px;font-size:14.5px;padding:13px 44px 13px 14px}
+ .abub.me{background:#6d28d9;max-width:86%}
+ .abroute{color:#8f7bb8}
+ .abstrip{border-top-color:#453073}
+ .ablink{color:#c4a6f5}
+ .escbtn{background:#3a2066;border-color:#553a8f;color:#e9e1ff}
+ .esc-txt{display:inline}
+ .govchips button{background:#2a1545;border-color:#553a8f;color:#e9e1ff}
+ #chatinm{flex:1;background:#2a1545;border:1px solid #453073;color:#fff;border-radius:999px;padding:12px 16px;font-size:14px;margin:0;width:auto;font-family:inherit}
+ #chatinm::placeholder{color:#9a86c8}
+ .micwrap{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
+ .micwrap span{font-size:10px;color:#b3a1dd;font-weight:600}
+ .pmic{width:48px;height:48px;border-radius:50%;background:#2a1545;border:1px solid #553a8f;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+ .pmic svg{width:21px;height:21px}
+ .psend{width:48px;height:48px;border-radius:50%;background:#6d28d9;border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+ .psend svg{width:20px;height:20px}
+ .astbtn.dark{background:#2a1545;border-color:#453073;color:#e7ddff}
+ .convbtn{background:#2a1545;border-color:#553a8f;color:#cdbcf5}
+ .convbtn.on{background:#6d28d9;border-color:#6d28d9;color:#fff}
+ .conshint{color:#8f7bb8}
+ .astfoot{background:#1a0b2e}
+ .pmsearch{display:flex;align-items:center;gap:10px;margin:10px 0 12px;flex:none}
+ .pmsearch input{flex:1;background:#2a1545;border:1px solid #453073;color:#fff;border-radius:999px;padding:10px 14px;font-size:13.5px;margin:0;width:auto;font-family:inherit}
+ .pmsearch input::placeholder{color:#9a86c8}
+ .pmsearch b{font-family:Outfit;font-size:15px;color:#fff}
+ .pmscroll{overflow-y:auto;min-height:0;padding-bottom:14px}
+ .pmcat{background:#241243;border:1px solid #33205c;border-radius:14px;margin-bottom:9px;overflow:hidden}
+ .pmhd{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;padding:13px 14px;cursor:pointer;text-align:left;font-family:inherit;color:#f4efff}
+ .pmhd b{font-size:14px}
+ .pmcnt{margin-left:auto;background:#3a2066;color:#cdbcf5;font-size:11.5px;font-weight:800;border-radius:999px;padding:3px 9px}
+ .pmchev{color:#8f7bb8;font-size:19px}
+ .pmbd{display:none}
+ .pmcat.open .pmbd{display:block}
+ .pmrow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:none;border:none;border-top:1px solid #33205c;color:#efe9ff;padding:12px 14px;font-size:13.5px;text-align:left;cursor:pointer;font-family:inherit}
+ .pmrow .pmch{color:#8f7bb8}
+ .pmmore,.pmless{display:block;padding:11px 14px;color:#c4a6f5;font-weight:700;font-size:13px;cursor:pointer;border-top:1px solid #33205c}
+}
+</style>
+
 </head>
 <body>
 <div id="desk"><aside id="dside"><div class="dlogo"><div class="dmono">EB</div><div class="dn">EASY BEAUTY AI</div></div><div id="dnav"><div style="font-size:10.5px;letter-spacing:1.5px;color:#8f7bb8;font-weight:700;padding:2px 11px 8px">MÓDULOS</div><div class="drow"><button class="ditem" data-dt="inicio" onclick="dshow('inicio',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg>Inicio</button></div><div class="drow"><button class="ditem" data-dt="monitor" onclick="dshow('monitor',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Monitor</button></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="ventas" onclick="dshow('ventas',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg>Ventas</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="ventas" onclick="dshow('ventas',this)">Punto de ventas</button><button class="ditem" data-dt="cobranza" onclick="dshow('cobranza',this)">Cobranza</button><button class="ditem" data-dt="precios" onclick="dshow('precios',this)">Precios</button></div></div><div class="drow"><button class="ditem" data-dt="inventario" onclick="dshow('inventario',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Inventario</button></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="cat-servicios" onclick="dshow('cat-servicios',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Catálogo</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="cat-servicios" onclick="dshow('cat-servicios',this)">Servicios</button><button class="ditem" data-dt="cat-productos" onclick="dshow('cat-productos',this)">Productos</button><button class="ditem" data-dt="recetas" onclick="dshow('recetas',this)">Recetas</button><button class="ditem" data-dt="personal" onclick="dshow('personal',this)">Personal</button><button class="ditem" data-dt="comisiones-cat" onclick="dshow('comisiones-cat',this)">Comisiones</button><button class="ditem" data-dt="tienda" onclick="dshow('tienda',this)">Tienda</button></div></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="clientes" onclick="dshow('clientes',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20c-.5-2.2-1.9-3.8-4-4.6"/></svg>Clientes</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="clientes" onclick="dshow('clientes',this)">Clientes</button><button class="ditem" data-dt="resenas" onclick="dshow('resenas',this)">Reseñas</button></div></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="agenda" onclick="dshow('agenda',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="agenda" onclick="dshow('agenda',this)">Agenda</button><button class="ditem" data-dt="reservar" onclick="dshow('reservar',this)">Reservar en línea</button></div></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="eg-carga" onclick="dshow('eg-carga',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg>Control de egresos</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="eg-carga" onclick="dshow('eg-carga',this)">Carga</button><button class="ditem" data-dt="eg-monitor" onclick="dshow('eg-monitor',this)">Monitor · Auditoría</button></div></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="fin-meta" onclick="dshow('fin-meta',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9 12 4l9 5M4 9v10M20 9v10M8 19v-6M12 19v-6M16 19v-6M2 19h20"/></svg>Financiero</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="fin-meta" onclick="dshow('fin-meta',this)">Meta de venta</button><button class="ditem" data-dt="fin-pre" onclick="dshow('fin-pre',this)">Presupuesto</button><button class="ditem" data-dt="fin-real" onclick="dshow('fin-real',this)">Real</button><button class="ditem" data-dt="fin-ana" onclick="dshow('fin-ana',this)">Análisis vs presupuesto</button><button class="ditem" data-dt="fin-flu" onclick="dshow('fin-flu',this)">Flujo de efectivo</button><button class="ditem" data-dt="fin-ly" onclick="dshow('fin-ly',this)">El año anterior</button><button class="ditem" data-dt="fin-com" onclick="dshow('fin-com',this)">Pago de comisiones</button></div></div><div class="dgroup"><div class="drow"><button class="ditem" data-dt="sis-ajustes" onclick="dshow('sis-ajustes',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z"/></svg>Sistema</button><button class="dchev" onclick="dsub(this)" aria-label="Expandir"><i></i></button></div><div class="dsub"><button class="ditem" data-dt="sis-ajustes" onclick="dshow('sis-ajustes',this)">Ajustes</button><button class="ditem" data-dt="recordatorios" onclick="dshow('recordatorios',this)">Recordatorios</button></div></div><div class="drow"><button class="ditem" data-dt="manual" onclick="dshow('manual',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Manual</button></div></div><div class="dfoot"><b>Demo / Muestra</b><span>v1.8.33 · 2026-11-20</span></div></aside><div id="dmain"><div id="dtop"><button class="dsalon">Studio Bella</button><span class="dpill">Datos de muestra</span><div class="hsp"></div><button class="dicon" aria-label="Modo oscuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button><div class="dseg"><button class="on">ES</button><button>EN</button><button>PT</button></div><button class="dicon" onclick="openNotif()" aria-label="Recordatorios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0"/></svg></button><button class="dtxt" onclick="openAsistente()">Asistente</button><button class="dtxt" onclick="dshow('ayuda',null)">Ayuda</button><button class="dtxt">Salir</button></div><div id="dbanner"><span><b>Datos de muestra</b> · Esto no es tu salón. Explora el sistema con números de ejemplo.</span><span>Registrarse</span></div><div class="dcontent"><section class="dview on" id="d-inicio">
@@ -912,7 +998,7 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-w
 </div>
 
 <!-- ASISTENTE -->
-<div class="overlay asstwrap" id="ov-asistente"><div class="asstpanel"><div class="asthd"><div class="astico"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.4" y="9.5" width="2.7" height="5" rx="1.35"/><rect x="7.8" y="6" width="2.7" height="12" rx="1.35"/><rect x="12.2" y="8.5" width="2.7" height="7" rx="1.35"/><rect x="16.6" y="4.5" width="2.7" height="15" rx="1.35"/></svg></div><span class="asttitle">EasyBeauty AI</span><div class="hsp"></div><button class="astbtn" title="Conversaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="astbtn" title="Nueva conversación" onclick="asstReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button><button class="astbtn" title="Cerrar" onclick="closeOv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="tabs" data-tabs="asistente"><button class="tab on" data-pane="chat">Chat</button><button class="tab" data-pane="cmd">Comandos</button></div><div class="pane on" id="pane-chat"><div class="astscroll"><div id="astwelcome"><div class="astgreet">¿En qué te ayudo?</div><div class="astchips"><button class="astchip" onclick="asstAsk('Ventas vs meta')">Ventas vs meta</button><button class="astchip" onclick="asstAsk('Gastos vs presupuesto')">Gastos vs presupuesto</button><button class="astchip" onclick="asstAsk('Gastos del mes')">Gastos del mes</button><button class="astchip" onclick="asstAsk('Agenda hoy')">Agenda hoy</button><button class="astchip" onclick="asstAsk('Agenda mañana')">Agenda mañana</button><button class="astchip" onclick="asstAsk('Stock bajo')">Stock bajo</button><button class="astchip" onclick="asstAsk('Comisiones')">Comisiones</button><button class="astchip" onclick="asstAsk('Ganancia')">Ganancia</button><button class="astchip" onclick="asstAsk('Meta mensual')">Meta mensual</button><button class="astchip" onclick="asstAsk('Resumen del día')">Resumen del día</button><button class="astchip" onclick="asstAsk('Actividad hoy')">Actividad hoy</button></div></div><div id="chatlog"></div></div><div class="astin"><button class="astmic" title="Grabar" onclick="fakeRecord(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><input id="chatin" placeholder="Pregunta sobre tu salón..." onkeydown="if(event.key==='Enter')asstSend()"><button class="astsend" onclick="asstSend()" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button></div></div><div class="pane" id="pane-cmd"><div class="astsearch"><input id="cmdsearch" placeholder="Buscar comando..."><span class="astcount">307 comandos</span></div><div class="cmdscroll"><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span><span><b>Ventas y dinero</b><span>60 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Ventas de hoy.</div><div>› ¿Cuánto vendí ayer?</div><div>› Ventas de esta semana.</div><a>Ver los 60 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span><b>Citas</b><span>40 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué citas tengo hoy?</div><div>› Citas de la próxima semana.</div><div>› Citas de ayer.</div><a>Ver los 40 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20c-.5-2.2-1.9-3.8-4-4.6"/></svg></span><span><b>Clientes</b><span>29 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Cuál es mi mejor cliente?</div><div>› Clientes nuevos este mes.</div><div>› Clientes que no vienen desde hace tiempo.</div><a>Ver los 29 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><span><b>Inventario y catálogo</b><span>38 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué productos tengo con stock bajo?</div><div>› ¿Cuánto vale mi inventario?</div><div>› Inventario de productos químicos.</div><a>Ver los 38 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg></span><span><b>Equipo y comisiones</b><span>31 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Propinas de hoy.</div><div>› Propinas del mes.</div><div>› Propinas de [estilista].</div><a>Ver los 31 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg></span><span><b>Gastos</b><span>21 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué me cuesta más?</div><div>› Gastos de hoy.</div><div>› Gastos de esta semana.</div><a>Ver los 21 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span><b>Metas y presupuesto</b><span>10 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Gastos vs presupuesto.</div><div>› Estado del presupuesto.</div><div>› ¿Qué meta fijamos este mes?</div><a>Ver los 10 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg></span><span><b>General</b><span>34 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué pasó hoy?</div><div>› ¿Qué puedes hacer?</div><div>› ¿Qué hace esta pantalla?</div><a>Ver los 34 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span><span><b>Crear y cambiar</b><span>26 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Agrega un gasto de 50 de limpieza.</div><div>› Crea un servicio nuevo.</div><div>› Actualiza el precio de [servicio].</div><a>Ver los 26 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span><b>Abrir pantalla</b><span>18 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Abre la agenda.</div><div>› Ve al presupuesto.</div><div>› Abre clientes.</div><a>Ver los 18 comandos &gt;</a></div></div></div></div><div class="astfoot"></div></div></div>
+<div class="overlay asstwrap" id="ov-asistente"><div class="asstpanel"><div class="asthdm" id="asthdm"><span class="asttitle" style="color:#f4efff">Asistente</span><div class="hsp"></div><button class="astbtn dark spktgl" title="Escuchar respuestas" onclick="astbToggleSpeak(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg></button><button class="astbtn dark" title="Nueva conversación" onclick="asstReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button><button class="astbtn dark" title="Cerrar" onclick="closeOv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="asthd deskonly"><div class="astico"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.4" y="9.5" width="2.7" height="5" rx="1.35"/><rect x="7.8" y="6" width="2.7" height="12" rx="1.35"/><rect x="12.2" y="8.5" width="2.7" height="7" rx="1.35"/><rect x="16.6" y="4.5" width="2.7" height="15" rx="1.35"/></svg></div><span class="asttitle">EasyBeauty AI</span><div class="hsp"></div><button class="astbtn" title="Conversaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="astbtn" title="Nueva conversación" onclick="asstReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button><button class="astbtn spktgl" title="Escuchar respuestas" onclick="astbToggleSpeak(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg></button><button class="astbtn" title="Cerrar" onclick="closeOv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="tabs" data-tabs="asistente"><button class="tab on" data-pane="chat">Chat</button><button class="tab" data-pane="cmd">Comandos</button></div><div id="astmeter"><span id="astmeter-txt"></span></div><div class="pane on" id="pane-chat"><div class="astscroll"><div id="astwelcome"><div class="astgreet deskonly">¿En qué te ayudo?</div><div class="astchips deskonly"><button class="astchip" onclick="asstAsk('Ventas vs meta')">Ventas vs meta</button><button class="astchip" onclick="asstAsk('Gastos vs presupuesto')">Gastos vs presupuesto</button><button class="astchip" onclick="asstAsk('Gastos del mes')">Gastos del mes</button><button class="astchip" onclick="asstAsk('Agenda hoy')">Agenda hoy</button><button class="astchip" onclick="asstAsk('Agenda mañana')">Agenda mañana</button><button class="astchip" onclick="asstAsk('Stock bajo')">Stock bajo</button><button class="astchip" onclick="asstAsk('Comisiones')">Comisiones</button><button class="astchip" onclick="asstAsk('Ganancia')">Ganancia</button><button class="astchip" onclick="asstAsk('Meta mensual')">Meta mensual</button><button class="astchip" onclick="asstAsk('Resumen del día')">Resumen del día</button><button class="astchip" onclick="asstAsk('Actividad hoy')">Actividad hoy</button></div><div class="astchips onlymob" id="astchipsm"><button class="astchip" onclick="brainAsk('Ventas vs meta')">Ventas vs meta</button><button class="astchip" onclick="brainAsk('Agenda hoy')">Agenda hoy</button><button class="astchip" onclick="brainAsk('¿Soy rentable?')">¿Soy rentable?</button><button class="astchip" onclick="brainAsk('¿Qué se vende más?')">¿Qué se vende más?</button><button class="astchip" onclick="brainAsk('Gastos del mes')">Gastos del mes</button><button class="astchip" onclick="brainAsk('Stock bajo')">Stock bajo</button><button class="astchip" onclick="brainAsk('Comisiones')">Comisiones</button><button class="astchip" onclick="brainAsk('Meta mensual')">Meta mensual</button><button class="astchip" onclick="brainAsk('Resumen del día')">Resumen del día</button></div></div><div id="chatlog"></div></div><div class="astin deskonly"><button class="astmic" title="Grabar" onclick="fakeRecord(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><input id="chatin" placeholder="Pregunta sobre tu salón..." onkeydown="if(event.key==='Enter')asstSend()"><button class="astsend" onclick="asstSend()" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button></div><div class="astinm" id="astinm"><div class="micwrap"><button class="pmic" id="pmic" title="Grabar" onclick="brainMic()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button><span id="pmiclab">Grabar</span></div><input id="chatinm" placeholder="Escribe o graba tu mensaje..." onkeydown="if(event.key==='Enter')asstSendM()"><button class="psend" onclick="asstSendM()" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button></div><div class="astconv"><button class="convbtn" id="convbtn" onclick="astbToggleConv()">Conversación</button><span class="convhint" id="convhint"></span></div></div><div class="pane" id="pane-cmd"><div class="deskonly"><div class="astsearch"><input id="cmdsearch" placeholder="Buscar comando..."><span class="astcount">307 comandos</span></div><div class="cmdscroll"><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span><span><b>Ventas y dinero</b><span>60 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Ventas de hoy.</div><div>› ¿Cuánto vendí ayer?</div><div>› Ventas de esta semana.</div><a>Ver los 60 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span><b>Citas</b><span>40 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué citas tengo hoy?</div><div>› Citas de la próxima semana.</div><div>› Citas de ayer.</div><a>Ver los 40 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20c-.5-2.2-1.9-3.8-4-4.6"/></svg></span><span><b>Clientes</b><span>29 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Cuál es mi mejor cliente?</div><div>› Clientes nuevos este mes.</div><div>› Clientes que no vienen desde hace tiempo.</div><a>Ver los 29 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><span><b>Inventario y catálogo</b><span>38 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué productos tengo con stock bajo?</div><div>› ¿Cuánto vale mi inventario?</div><div>› Inventario de productos químicos.</div><a>Ver los 38 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg></span><span><b>Equipo y comisiones</b><span>31 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Propinas de hoy.</div><div>› Propinas del mes.</div><div>› Propinas de [estilista].</div><a>Ver los 31 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg></span><span><b>Gastos</b><span>21 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué me cuesta más?</div><div>› Gastos de hoy.</div><div>› Gastos de esta semana.</div><a>Ver los 21 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span><b>Metas y presupuesto</b><span>10 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Gastos vs presupuesto.</div><div>› Estado del presupuesto.</div><div>› ¿Qué meta fijamos este mes?</div><a>Ver los 10 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg></span><span><b>General</b><span>34 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› ¿Qué pasó hoy?</div><div>› ¿Qué puedes hacer?</div><div>› ¿Qué hace esta pantalla?</div><a>Ver los 34 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span><span><b>Crear y cambiar</b><span>26 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Agrega un gasto de 50 de limpieza.</div><div>› Crea un servicio nuevo.</div><div>› Actualiza el precio de [servicio].</div><a>Ver los 26 comandos &gt;</a></div></div><div class="cmdcat"><button class="cmdhd" onclick="cmdAcc(this)"><span class="cmdtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span><b>Abrir pantalla</b><span>18 comandos</span></span><span class="cmdchev">›</span></button><div class="cmdbd"><div>› Abre la agenda.</div><div>› Ve al presupuesto.</div><div>› Abre clientes.</div><a>Ver los 18 comandos &gt;</a></div></div></div></div><div class="onlymob" id="pmcmd"></div></div><div class="astfoot"></div></div></div>
 
 <nav id="bottomnav"></nav>
 
@@ -1196,6 +1282,494 @@ document.querySelectorAll("[data-dtabs]").forEach(function(g){
     });
   });
 });
+</script>
+<script>
+/* ============================================================
+   ASISTENTE v5 — THE BRAIN (test lab)
+   preset-first routing · plan cache · $3 governor/meter ·
+   business-only guardrails · press-and-talk + type · spoken answers
+   ============================================================ */
+var ASTB_spend=0, ASTB_cache={}, ASTB_last=null, ASTB_off=0;
+var ASTB_autoSpeak=false, ASTB_conv=false, ASTB_armed=false, ASTB_listening=false, ASTB_rec=null, ASTB_micT=0, ASTB_lastLang='ES';
+var ASTB_SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>';
+var ASTB_MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>';
+var ASTB_WORK={ES:'Trabajando en eso…',EN:'Working on it…',PT:'Trabalhando nisso…'};
+var ASTB_LISTEN={ES:'Escuchando…',EN:'Listening…',PT:'Ouvindo…'};
+var ASTB_GRAB={ES:'Grabar',EN:'Record',PT:'Gravar'};
+var ASTB_MICBLOCK={
+ ES:'El navegador bloqueó el micrófono. Permite el micrófono para este sitio en la barra de dirección y vuelve a tocar el icono.',
+ EN:'The browser blocked the microphone. Allow the microphone for this site in the address bar and tap the icon again.',
+ PT:'O navegador bloqueou o microfone. Permita o microfone para este site na barra de endereços e toque no ícone novamente.'};
+var ASTB_G1={
+ ES:'Vamos a enfocarnos en ti y en tu negocio — ahí sí te puedo ayudar de verdad. ¿Quieres ver las ventas de hoy, tu agenda, o los clientes que no han vuelto? Te ayudo a vender más y a organizarte.',
+ EN:'Let\u2019s focus on you and your business — that\u2019s where I can actually help. Want today\u2019s sales, your agenda, or who\u2019s falling behind on rebooking? Let me help you make money and get organized.',
+ PT:'Vamos focar em você e no seu negócio — é aí que eu consigo te ajudar de verdade. Quer ver as vendas de hoje, sua agenda ou os clientes sumidos? Te ajudo a vender mais e se organizar.'};
+var ASTB_G2={
+ ES:'Sigamos con tu negocio, que es donde te ayudo de verdad. Toca una opción o pregúntame directo.',
+ EN:'Let\u2019s stick to your business — that\u2019s where I truly help. Tap an option or ask me straight.',
+ PT:'Vamos ficar no seu negócio, que é onde eu te ajudo de verdade. Toque numa opção ou pergunte direto.'};
+var ASTB_GCHIPS={ES:['Ventas de hoy','Agenda hoy','Clientes que no han vuelto'],EN:['Sales today','Today\u2019s agenda','Clients who haven\u2019t returned'],PT:['Vendas de hoje','Agenda de hoje','Clientes que não voltaram']};
+var ASTB_GOV={
+ ES:'Llegamos al límite de IA del mes ($3.00). La IA se pausa hasta el 1 de enero, pero todos los comandos preset siguen funcionando gratis: ventas, agenda, stock, comisiones y más. Pregúntame con un comando y te respondo al instante.',
+ EN:'We hit this month\u2019s AI limit ($3.00). AI pauses until January 1, but every preset command keeps working free: sales, agenda, stock, commissions and more. Ask me with a command and I\u2019ll answer instantly.',
+ PT:'Chegamos ao limite de IA do mês ($3.00). A IA pausa até 1º de janeiro, mas todos os comandos preset continuam grátis: vendas, agenda, estoque, comissões e mais. Pergunte com um comando que eu respondo na hora.'};
+var ASTB_TTSLANG={ES:'es-ES',EN:'en-US',PT:'pt-BR'};
+
+function pk(l,es,en,pt){return l==='EN'?(en||es):(l==='PT'?(pt||es):es)}
+function bnorm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:()"'\u2019]/g,' ').replace(/\s+/g,' ').trim()}
+function bLang(raw,n){
+  if(raw.indexOf('¿')>=0||raw.indexOf('¡')>=0)return 'ES';
+  var pt=['vendas','hoje','ontem','amanha','quanto','quantas','minha','meu','estoque','comissoes','orcamento','voce','nao ','clientes sumidos','bom dia','obrigad','compromissos','sou rentavel','o que vende'];
+  var en=['sales','today','yesterday','tomorrow','how much','how many','what ','my goal','this week','this month','appointments','inventory','profitable','did i sell','good morning','hello','haven t returned'];
+  var cp=0,ce=0,i;
+  for(i=0;i<pt.length;i++)if((' '+n+' ').indexOf(pt[i])>=0)cp++;
+  for(i=0;i<en.length;i++)if((' '+n+' ').indexOf(en[i])>=0)ce++;
+  if(cp>0&&cp>=ce)return 'PT';
+  if(ce>0&&ce>cp)return 'EN';
+  return (typeof curLang!=='undefined'&&curLang)?curLang:'ES';
+}
+function slotOf(n){
+  var t=' '+n+' ';
+  if(t.indexOf(' ayer ')>=0||t.indexOf(' yesterday ')>=0||t.indexOf(' ontem ')>=0)return 'ayer';
+  if(t.indexOf(' manana ')>=0||t.indexOf(' tomorrow ')>=0||t.indexOf(' amanha ')>=0)return 'manana';
+  if(t.indexOf(' semana ')>=0||t.indexOf(' week ')>=0)return 'semana';
+  if(t.indexOf(' ano ')>=0||t.indexOf(' year ')>=0)return 'ano';
+  if(t.indexOf(' mes ')>=0||t.indexOf(' month ')>=0||t.indexOf(' meste ')>=0)return 'mes';
+  return 'hoy';
+}
+var L_MON={t:'Ver Monitor',pv:'monitor',dv:'monitor'};
+var L_AG={t:'Ver agenda',pv:'agenda',dv:'agenda'};
+var L_INV={t:'Ver inventario',pv:'inventario',dv:'inventario'};
+var L_CLI={t:'Ver clientes',pv:'clientes',dv:'clientes'};
+var L_COM={t:'Ver comisiones',pv:'financiero',dv:'fin-com'};
+var L_EGR={t:'Ver egresos',pv:'egresos',dv:'eg-carga'};
+var L_PRE={t:'Ver presupuesto',pv:'financiero',dv:'fin-pre'};
+var L_ANA={t:'Ver análisis',pv:'financiero',dv:'fin-ana'};
+var L_REAL={t:'Ver Real',pv:'financiero',dv:'fin-real'};
+var L_COB={t:'Ver cobranza',pv:'ventas',dv:'cobranza'};
+var L_PER={t:'Ver personal',pv:'catalogo',dv:'personal'};
+
+var ASTB_INTENTS=[
+{id:'ventas_meta',ph:['ventas vs meta','voy bien con mi meta','como voy con mi meta','ventas contra la meta','sales vs goal','am i on track with my goal','vendas vs meta','como vou com minha meta','voy bien con la meta'],
+ b:function(s,l){return {text:pk(l,
+  'Ventas este mes: Venta neta $2,755.00 de $21,137.02 (13% de la meta). Pendiente $190.80. Te faltan $18,382.02.',
+  'Sales this month: Net sales $2,755.00 of $21,137.02 (13% of goal). Pending $190.80. You still need $18,382.02.',
+  'Vendas deste mês: Venda líquida $2,755.00 de $21,137.02 (13% da meta). Pendente $190.80. Faltam $18,382.02.'),
+  strip:[{l:'COBRADO',v:'$2,755.00'},{l:'PENDIENTE',v:'$190.80'},{l:'META',v:'$21,137.02'}],link:L_MON}}},
+{id:'meta_mensual',ph:['meta mensual','meta del mes','cual es mi meta','que meta fijamos este mes','monthly goal','meta mensal','mi meta'],
+ b:function(s,l){return {text:pk(l,
+  'Meta mensual: tu meta de diciembre es $21,137.02. Vas en $2,755.00 (13%) y te faltan $18,382.02.',
+  'Monthly goal: your December goal is $21,137.02. You are at $2,755.00 (13%) and still need $18,382.02.',
+  'Meta mensal: sua meta de dezembro é $21,137.02. Você está em $2,755.00 (13%) e faltam $18,382.02.'),link:L_MON}}},
+{id:'ventas',slotOk:1,ph:['ventas de hoy','cuanto vendi hoy','cuanto vendimos hoy','ventas hoy','ventas','cuanto vendi','cuanto vendimos','ventas de ayer','cuanto vendi ayer','ventas de esta semana','ventas esta semana','ventas de este mes','ventas del mes','cuantas ventas hoy','cuantas ventas esta semana','cuanto vendimos este ano','sales today','how much did i sell today','sales this week','sales this month','sales yesterday','vendas de hoje','quanto vendi hoje','vendas desta semana','vendas deste mes','vendas de ontem'],
+ b:function(s,l){
+  if(s==='ayer')return {text:pk(l,'Ventas de ayer: $2,400.00 en 1 ticket (Balayage de Cliente 1, cobrado en efectivo).','Yesterday\u2019s sales: $2,400.00 in 1 ticket (Balayage for Cliente 1, paid in cash).','Vendas de ontem: $2,400.00 em 1 ticket (Balayage da Cliente 1, pago em dinheiro).'),link:L_MON};
+  if(s==='semana')return {text:pk(l,'Ventas de esta semana: $23,850.00 en 15 tickets. El día fuerte es hoy, y el Balayage lidera con $2,400.00.','Sales this week: $23,850.00 in 15 tickets. Today is the strong day, and Balayage leads with $2,400.00.','Vendas desta semana: $23,850.00 em 15 tickets. O dia forte é hoje, e o Balayage lidera com $2,400.00.'),link:L_MON};
+  if(s==='mes')return {text:pk(l,'Ventas de este mes: Venta neta $2,755.00 de una meta de $21,137.02 (13%). Pendiente $190.80. Te faltan $18,382.02.','Sales this month: Net sales $2,755.00 of a $21,137.02 goal (13%). Pending $190.80. You still need $18,382.02.','Vendas deste mês: Venda líquida $2,755.00 de uma meta de $21,137.02 (13%). Pendente $190.80. Faltam $18,382.02.'),strip:[{l:'VENTA NETA',v:'$2,755.00'},{l:'PENDIENTE',v:'$190.80'},{l:'META',v:'$21,137.02'}],link:L_MON};
+  if(s==='ano')return {text:pk(l,'Ventas de este año: venta neta real de $24,555.00 en 2026. Químicos lidera con $23,220.00 (95%) y Mecánicos suma $1,335.00.','Sales this year: real net sales of $24,555.00 in 2026. Chemical services lead with $23,220.00 (95%) and Mechanical adds $1,335.00.','Vendas deste ano: venda líquida real de $24,555.00 em 2026. Químicos lidera com $23,220.00 (95%) e Mecânicos soma $1,335.00.'),link:L_MON};
+  return {text:pk(l,'Ventas de hoy: $23,850.00 en 15 tickets. Cobrado $22,800.00 · Pendiente $1,050.00 · Ticket promedio $1,590.00.','Sales today: $23,850.00 in 15 tickets. Collected $22,800.00 · Pending $1,050.00 · Average ticket $1,590.00.','Vendas de hoje: $23,850.00 em 15 tickets. Recebido $22,800.00 · Pendente $1,050.00 · Ticket médio $1,590.00.'),strip:[{l:'VENTAS',v:'$23,850.00'},{l:'COBRADO',v:'$22,800.00'},{l:'PENDIENTE',v:'$1,050.00'}],link:L_MON}}},
+{id:'agenda',slotOk:1,ph:['agenda hoy','agenda de hoy','que citas tengo hoy','citas de hoy','citas hoy','agenda manana','citas manana','que citas tengo manana','agenda','citas','agenda de la semana','citas de la proxima semana','agenda esta semana','citas de ayer','today s agenda','appointments today','what appointments do i have today','appointments tomorrow','agenda de hoje','compromissos de hoje','que compromissos tenho hoje','agenda de amanha','compromissos de amanha'],
+ b:function(s,l){
+  if(s==='manana')return {text:pk(l,'Agenda mañana: 1 cita. Cliente 1 10:00 a. m. (Brushing, con Estilista 1).','Tomorrow\u2019s agenda: 1 appointment. Cliente 1 10:00 a. m. (Brushing, with Estilista 1).','Agenda de amanhã: 1 compromisso. Cliente 1 10:00 a. m. (Brushing, com Estilista 1).'),link:L_AG};
+  if(s==='ayer')return {text:pk(l,'Agenda ayer: no hay citas registradas en los datos de muestra.','Yesterday\u2019s agenda: no appointments recorded in the sample data.','Agenda de ontem: não há compromissos registrados nos dados de exemplo.'),link:L_AG};
+  if(s==='semana')return {text:pk(l,'Agenda de la semana: 7 citas en el histórico. Hoy: Cliente 2 11:00 a. m. y Cliente 1 3:00 p. m.; mañana Cliente 1 (Brushing); el 23 Sofía Reyes (Balayage + Brushing) y el 24 Camila Ortiz (Brushing).','This week\u2019s agenda: 7 appointments on record. Today: Cliente 2 11:00 a. m. and Cliente 1 3:00 p. m.; tomorrow Cliente 1 (Brushing); on the 23rd Sofía Reyes (Balayage + Brushing) and on the 24th Camila Ortiz (Brushing).','Agenda da semana: 7 compromissos no histórico. Hoje: Cliente 2 11:00 a. m. e Cliente 1 3:00 p. m.; amanhã Cliente 1 (Brushing); dia 23 Sofía Reyes (Balayage + Brushing) e dia 24 Camila Ortiz (Brushing).'),link:L_AG};
+  return {text:pk(l,'Agenda hoy: 2 citas. Cliente 2 11:00 a. m.; Cliente 1 3:00 p. m.','Today\u2019s agenda: 2 appointments. Cliente 2 11:00 a. m.; Cliente 1 3:00 p. m.','Agenda de hoje: 2 compromissos. Cliente 2 11:00 a. m.; Cliente 1 3:00 p. m.'),link:L_AG}}},
+{id:'stock_bajo',ph:['stock bajo','que productos tengo con stock bajo','bajo stock','low stock','estoque baixo','productos con stock bajo','que productos estan bajos de stock','stock'],
+ b:function(s,l){return {text:pk(l,
+  'Stock bajo: Decolorante tiene 4 unidades (bajo stock) y Botox Colágeno está sin stock (0). El valor total del inventario es $3,408.48.',
+  'Low stock: Decolorante has 4 units (low stock) and Botox Colágeno is out of stock (0). Total inventory value is $3,408.48.',
+  'Estoque baixo: Decolorante tem 4 unidades (estoque baixo) e Botox Colágeno está sem estoque (0). O valor total do estoque é $3,408.48.'),
+  strip:[{l:'BAJO STOCK',v:'Decolorante · 4'},{l:'SIN STOCK',v:'Botox Colágeno · 0'},{l:'VALOR',v:'$3,408.48'}],link:L_INV}}},
+{id:'valor_inventario',ph:['cuanto vale mi inventario','valor del inventario','cuanto tengo en inventario','how much is my inventory worth','quanto vale meu estoque','inventario'],
+ b:function(s,l){return {text:pk(l,'Tu inventario vale $3,408.48 en costo: Químicos $2,200.48 (6 productos) y Retail $1,208.00 (4 productos). Son 10 productos en total.','Your inventory is worth $3,408.48 at cost: Chemicals $2,200.48 (6 products) and Retail $1,208.00 (4 products). 10 products in total.','Seu estoque vale $3,408.48 em custo: Químicos $2,200.48 (6 produtos) e Retail $1,208.00 (4 produtos). São 10 produtos no total.'),link:L_INV}}},
+{id:'comisiones',ph:['comisiones','cuanto debo de comisiones','comisiones a pagar','pago de comisiones','commissions','how much do i owe in commissions','comissoes','comisiones por estilista'],
+ b:function(s,l){return {text:pk(l,
+  'Comisiones a pagar esta semana: $1,269.26. Estilista 2: $1,181.76 · Estilista 3: $60.00 · Estilista 1: $27.50. Se calculan sobre la venta neta por categoría y prestador.',
+  'Commissions to pay this week: $1,269.26. Estilista 2: $1,181.76 · Estilista 3: $60.00 · Estilista 1: $27.50. They are calculated on net sales by category and provider.',
+  'Comissões a pagar esta semana: $1,269.26. Estilista 2: $1,181.76 · Estilista 3: $60.00 · Estilista 1: $27.50. São calculadas sobre a venda líquida por categoria e prestador.'),
+  strip:[{l:'TOTAL A PAGAR',v:'$1,269.26'}],link:L_COM}}},
+{id:'propinas',ph:['propinas de hoy','propinas del mes','propinas','tips'],
+ b:function(s,l){return {text:pk(l,'Propinas: en los datos de muestra no hay propinas pendientes de entregar. Cuando cobres con propina, aquí verás el total por entregar a cada prestador.','Tips: in the sample data there are no tips pending delivery. When you charge with a tip, here you will see the total to hand to each provider.','Gorjetas: nos dados de exemplo não há gorjetas pendentes de entrega. Quando você cobrar com gorjeta, aqui verá o total a entregar a cada prestador.'),link:L_COM}}},
+{id:'gastos_vs',ph:['gastos vs presupuesto','gastos contra presupuesto','como voy con el presupuesto de gastos','expenses vs budget','gastos vs orcamento'],
+ b:function(s,l){return {text:pk(l,
+  'Gastos vs presupuesto: llevas $3,106.50 de un presupuesto de operación de $4,930.00 (63%). Te quedan $1,823.50 de margen este mes.',
+  'Expenses vs budget: you are at $3,106.50 of a $4,930.00 operating budget (63%). You have $1,823.50 of margin left this month.',
+  'Gastos vs orçamento: você está em $3,106.50 de um orçamento operacional de $4,930.00 (63%). Restam $1,823.50 de margem este mês.'),link:L_PRE}}},
+{id:'presupuesto',ph:['estado del presupuesto','como esta el presupuesto','presupuesto','budget status','estado do orcamento'],
+ b:function(s,l){return {text:pk(l,'Estado del presupuesto: el presupuesto anual oficial es $219,863.83. La meta de venta 2026 es $219,863.83 y el presupuesto calculado es $166,778.68 (base 2025 de $133,000.00 + reto 16% + IPC 3.1% + nómina 5%).','Budget status: the official annual budget is $219,863.83. The 2026 sales goal is $219,863.83 and the calculated budget is $166,778.68 (2025 base of $133,000.00 + 16% challenge + 3.1% CPI + 5% payroll).','Estado do orçamento: o orçamento anual oficial é $219,863.83. A meta de vendas 2026 é $219,863.83 e o orçamento calculado é $166,778.68 (base 2025 de $133,000.00 + desafio 16% + IPC 3.1% + folha 5%).'),link:L_PRE}}},
+{id:'gastos',slotOk:1,ph:['gastos del mes','gastos de este mes','gastos de hoy','gastos hoy','gastos de esta semana','gastos','que me cuesta mas','cual es mi gasto mas grande','expenses this month','expenses today','gastos deste mes','gastos de hoje','meus gastos'],
+ b:function(s,l){
+  if(s==='hoy')return {text:pk(l,'Gastos de hoy: $0.00. Hoy no registraste egresos en los datos de muestra.','Expenses today: $0.00. No expenses recorded today in the sample data.','Gastos de hoje: $0.00. Hoje você não registrou despesas nos dados de exemplo.'),link:L_EGR};
+  return {text:pk(l,'Gastos de este mes: $3,106.50. Renta local $2,800.00 · Insumos $186.50 · Marketing $120.00. Tu gasto más grande es la renta.','Expenses this month: $3,106.50. Local rent $2,800.00 · Supplies $186.50 · Marketing $120.00. Your biggest expense is the rent.','Gastos deste mês: $3,106.50. Aluguel $2,800.00 · Insumos $186.50 · Marketing $120.00. Seu maior gasto é o aluguel.'),strip:[{l:'TOTAL',v:'$3,106.50'},{l:'RENTA',v:'$2,800.00'}],link:L_EGR}}},
+{id:'mejor_cliente',ph:['cual es mi mejor cliente','mi mejor cliente','best client','quem e meu melhor cliente','mejor cliente','top cliente'],
+ b:function(s,l){return {text:pk(l,
+  'Tu mejor cliente es Daniela Ruiz: $19,200.00 en 12 visitas. Le sigue Cliente 1 con $8,400.00 (3 visitas) y Sofía Reyes con $4,500.00 (2 visitas).',
+  'Your best client is Daniela Ruiz: $19,200.00 in 12 visits. Next is Cliente 1 with $8,400.00 (3 visits) and Sofía Reyes with $4,500.00 (2 visits).',
+  'Sua melhor cliente é Daniela Ruiz: $19,200.00 em 12 visitas. Depois vem Cliente 1 com $8,400.00 (3 visitas) e Sofía Reyes com $4,500.00 (2 visitas).'),link:L_CLI}}},
+{id:'clientes_nuevos',ph:['clientes nuevos este mes','clientes nuevos','cuantos clientes nuevos','new clients this month','clientes novos este mes','clientes nuevos del mes'],
+ b:function(s,l){return {text:pk(l,'Clientes nuevos este mes: 2. En total tienes 8 clientes en el directorio, 7 activos y 1 a reactivar.','New clients this month: 2. In total you have 8 clients in the directory, 7 active and 1 to reactivate.','Clientes novos este mês: 2. No total você tem 8 clientes no diretório, 7 ativos e 1 para reativar.'),link:L_CLI}}},
+{id:'clientes_ausentes',ph:['clientes que no vienen desde hace tiempo','clientes que no han vuelto','clientes a reactivar','clientes ausentes','clientes perdidos','clients who haven t come back','clients who haven t returned','clientes que nao voltam','clientes sumidos','clientes inactivos'],
+ b:function(s,l){return {text:pk(l,
+  'Clientes que no han vuelto: María García (sin visitas, $0.00) y Ana López (última visita 08/2026, $225.00). Cliente 3 no viene desde 09/2026. Hay 1 cliente marcado a reactivar: escríbele hoy y recupera esa visita.',
+  'Clients who haven\u2019t come back: María García (no visits, $0.00) and Ana López (last visit 08/2026, $225.00). Cliente 3 hasn\u2019t come since 09/2026. There is 1 client flagged to reactivate: message her today and win that visit back.',
+  'Clientes que não voltaram: María García (sem visitas, $0.00) e Ana López (última visita 08/2026, $225.00). Cliente 3 não vem desde 09/2026. Há 1 cliente marcado para reativar: mande mensagem hoje e recupere essa visita.'),link:L_CLI}}},
+{id:'rentabilidad',ph:['soy rentable','soy rentable este mes','es rentable mi salon','estoy ganando dinero','am i profitable','sou rentavel','rentable','rentabilidad','es rentable'],
+ b:function(s,l){return {text:pk(l,
+  '¿Eres rentable? Tu utilidad bruta de 2026 es $12,277.50 sobre $24,555.00 de venta neta (50%): el salón sí gana por servicio. Pero la utilidad de operación va en −$18,207.54 porque los gastos de operación suman $30,485.04. El problema no es vender: es el gasto. Revisa la renta y los gastos fijos.',
+  'Are you profitable? Your 2026 gross profit is $12,277.50 on $24,555.00 of net sales (50%): the salon does earn per service. But operating profit is at −$18,207.54 because operating expenses add up to $30,485.04. The problem is not selling: it is spending. Check the rent and fixed costs.',
+  'Você é rentável? Seu lucro bruto de 2026 é $12,277.50 sobre $24,555.00 de venda líquida (50%): o salão ganha por serviço. Mas o lucro operacional está em −$18,207.54 porque as despesas operacionais somam $30,485.04. O problema não é vender: é o gasto. Revise o aluguel e os custos fixos.'),
+  strip:[{l:'UTILIDAD BRUTA',v:'$12,277.50'},{l:'GASTOS OP.',v:'$30,485.04'}],link:L_ANA}}},
+{id:'vende_mas',ph:['que se vende mas','que servicio se vende mas','lo que mas se vende','what sells the most','o que vende mais','se vende mas','servicio mas vendido'],
+ b:function(s,l){return {text:pk(l,
+  'Lo que más se vende: Balayage, $2,400.00 (93% de la venta). Después Brushing con 2 tickets ($110.00) y Corte con 1 ticket ($65.00). Tu servicio estrella es el Balayage.',
+  'What sells the most: Balayage, $2,400.00 (93% of sales). Then Brushing with 2 tickets ($110.00) and Corte with 1 ticket ($65.00). Your star service is Balayage.',
+  'O que mais vende: Balayage, $2,400.00 (93% das vendas). Depois Brushing com 2 tickets ($110.00) e Corte com 1 ticket ($65.00). Seu serviço estrela é o Balayage.'),link:L_MON}}},
+{id:'pendiente',ph:['hay tickets sin pagar','tickets sin pagar','cuanto me deben','pendiente por cobrar','pendiente','unpaid tickets','pendente','cuanto pendiente','cuanto hay pendiente'],
+ b:function(s,l){return {text:pk(l,
+  'Pendiente por cobrar: $190.80 (1 ticket sin cobrar). En el punto de venta de hoy también hay un folio con $1,050.00 pendiente (F-2026-0015).',
+  'Pending to collect: $190.80 (1 unpaid ticket). At today\u2019s point of sale there is also a folio with $1,050.00 pending (F-2026-0015).',
+  'Pendente a receber: $190.80 (1 ticket sem pagar). No ponto de venda de hoje também há um folio com $1,050.00 pendente (F-2026-0015).'),link:L_COB}}},
+{id:'tickets',slotOk:1,ph:['cuantos tickets este mes','cuantos tickets hoy','cuantos tickets','tickets de hoy','numero de tickets','how many tickets','quantos tickets','tickets','cuantos tickets esta semana'],
+ b:function(s,l){
+  if(s==='mes')return {text:pk(l,'Tickets este mes: 45 tickets. Hoy van 15 por $23,850.00, con ticket promedio de $1,590.00.','Tickets this month: 45 tickets. Today you have 15 for $23,850.00, with an average ticket of $1,590.00.','Tickets este mês: 45 tickets. Hoje são 15 por $23,850.00, com ticket médio de $1,590.00.'),link:L_MON};
+  return {text:pk(l,'Tickets de hoy: 15 tickets por $23,850.00. Ticket promedio $1,590.00. Cobrados $22,800.00 y un folio con $1,050.00 pendiente.','Tickets today: 15 tickets for $23,850.00. Average ticket $1,590.00. Collected $22,800.00 and one folio with $1,050.00 pending.','Tickets de hoje: 15 tickets por $23,850.00. Ticket médio $1,590.00. Recebido $22,800.00 e um folio com $1,050.00 pendente.'),link:L_MON}}},
+{id:'efectivo_tarjeta',ph:['cuanto en efectivo y cuanto con tarjeta este mes','cuanto en efectivo y cuanto con tarjeta hoy','efectivo y tarjeta','cuanto cobre en efectivo','cash vs card','dinheiro e cartao','efectivo o tarjeta'],
+ b:function(s,l){return {text:pk(l,'Este mes cobraste: Efectivo $2,544.00 · Tarjeta $68.90 · Transferencia $58.30 · Celular $58.30. Casi todo entra en efectivo: cuida el cierre de caja.','This month you collected: Cash $2,544.00 · Card $68.90 · Transfer $58.30 · Mobile $58.30. Almost everything comes in as cash: watch the register close.','Este mês você recebeu: Dinheiro $2,544.00 · Cartão $68.90 · Transferência $58.30 · Celular $58.30. Quase tudo entra em dinheiro: cuide do fechamento de caixa.'),link:L_COB}}},
+{id:'ganancia',ph:['ganancia','cual es mi ganancia','cuanto gane','utilidad','profit','lucro','ganancia del mes','cuanto es mi ganancia'],
+ b:function(s,l){return {text:pk(l,
+  'Ganancia: la utilidad bruta real de 2026 es $12,277.50 (50% de la venta neta). La utilidad neta va en −$18,437.04 por los gastos de operación de $30,485.04.',
+  'Profit: real 2026 gross profit is $12,277.50 (50% of net sales). Net profit is at −$18,437.04 due to $30,485.04 of operating expenses.',
+  'Lucro: o lucro bruto real de 2026 é $12,277.50 (50% da venda líquida). O lucro líquido está em −$18,437.04 por causa das despesas operacionais de $30,485.04.'),link:L_REAL}}},
+{id:'resumen',ph:['resumen del dia','resumen de hoy','que paso hoy','como va el dia','actividad hoy','daily summary','resumo do dia','resumen','como va el salon','como va el salon esta semana'],
+ b:function(s,l){return {text:pk(l,
+  'Resumen del día: Ventas $23,850.00 en 15 tickets (cobrado $22,800.00, pendiente $1,050.00). Agenda: 2 citas — Cliente 2 11:00 a. m. (Corte) y Cliente 1 3:00 p. m. (Balayage). Gastos de hoy: $0.00. Stock bajo: Decolorante (4 unidades).',
+  'Daily summary: Sales $23,850.00 in 15 tickets (collected $22,800.00, pending $1,050.00). Agenda: 2 appointments — Cliente 2 11:00 a. m. (Corte) and Cliente 1 3:00 p. m. (Balayage). Expenses today: $0.00. Low stock: Decolorante (4 units).',
+  'Resumo do dia: Vendas $23,850.00 em 15 tickets (recebido $22,800.00, pendente $1,050.00). Agenda: 2 compromissos — Cliente 2 11:00 a. m. (Corte) e Cliente 1 3:00 p. m. (Balayage). Gastos de hoje: $0.00. Estoque baixo: Decolorante (4 unidades).'),link:L_MON}}},
+{id:'personal',ph:['personal','mi equipo','quien trabaja','lista del personal','quien vendio mas','staff','equipe','minha equipe','el equipo','quien es mi equipo'],
+ b:function(s,l){return {text:pk(l,'Tu equipo: Estilista 1 (Dueño), Estilista 3 (Estilista), Estilista 2 (Colorista), Estilista 4 (Manicurista) y Recepción (Front desk). Quien más vendió es Estilista 2: $2,400.00 en 1 cita.','Your team: Estilista 1 (Owner), Estilista 3 (Stylist), Estilista 2 (Colorist), Estilista 4 (Manicurist) and Recepción (Front desk). Top seller is Estilista 2: $2,400.00 in 1 appointment.','Sua equipe: Estilista 1 (Dono), Estilista 3 (Estilista), Estilista 2 (Colorista), Estilista 4 (Manicure) e Recepción (Front desk). Quem mais vendeu foi Estilista 2: $2,400.00 em 1 compromisso.'),link:L_PER}}},
+{id:'fecha_top',ph:['en que fecha vendimos mas este mes','que dia vendimos mas','dia de mas ventas','best sales day','dia que mais vendemos'],
+ b:function(s,l){return {text:pk(l,'El día que más vendiste este mes fue hoy: $23,850.00 en 15 tickets. El Balayage de $2,400.00 fue la venta más grande.','Your best sales day this month was today: $23,850.00 in 15 tickets. The $2,400.00 Balayage was the biggest sale.','O dia em que você mais vendeu este mês foi hoje: $23,850.00 em 15 tickets. O Balayage de $2,400.00 foi a maior venda.'),link:L_MON}}},
+{id:'ayuda',ph:['que puedes hacer','que sabes hacer','ayuda','help','o que voce pode fazer','que hace esta pantalla','que puedes','help me'],
+ b:function(s,l){return {text:pk(l,'Puedo responder al instante, gratis y sin IA, sobre: ventas y meta, agenda de hoy y mañana, stock bajo, comisiones, gastos vs presupuesto, clientes (mejor cliente, nuevos y los que no han vuelto), tickets, pendiente por cobrar y rentabilidad. Toca un chip o pregúntame directo.','I can answer instantly, free and without AI, about: sales and goal, today\u2019s and tomorrow\u2019s agenda, low stock, commissions, expenses vs budget, clients (best client, new ones and those who haven\u2019t returned), tickets, pending payments and profitability. Tap a chip or just ask me.','Posso responder na hora, grátis e sem IA, sobre: vendas e meta, agenda de hoje e amanhã, estoque baixo, comissões, gastos vs orçamento, clientes (melhor cliente, novos e os que não voltaram), tickets, pendências e rentabilidade. Toque num chip ou pergunte direto.')}}},
+{id:'saludo',ph:['hola','buenos dias','buenas tardes','buenas','hello','hi','ola','bom dia','buenas noches','hey'],
+ b:function(s,l){return {text:pk(l,'Hola. Soy el asistente de Studio Bella. Puedo darte ventas, agenda, stock, comisiones y clientes al instante. ¿Qué quieres ver primero?','Hello. I am the Studio Bella assistant. I can give you sales, agenda, stock, commissions and clients instantly. What do you want to see first?','Olá. Sou o assistente do Studio Bella. Posso te dar vendas, agenda, estoque, comissões e clientes na hora. O que você quer ver primeiro?')}}}
+];
+var ASTB_FU={'ayer':'ayer','y ayer':'ayer','hoy':'hoy','y hoy':'hoy','manana':'manana','y manana':'manana','esta semana':'semana','y esta semana':'semana','este mes':'mes','y este mes':'mes','el mes':'mes','yesterday':'ayer','and yesterday':'ayer','today':'hoy','and today':'hoy','tomorrow':'manana','and tomorrow':'manana','ontem':'ayer','e ontem':'ayer','hoje':'hoy','e hoje':'hoy','amanha':'manana','e amanha':'manana'};
+var ASTB_BIZ=['venta','vend','agenda','cita','cliente','stock','inventario','comision','gasto','egreso','meta','presupuesto','ticket','pendiente','cobrado','cobrar','caja','personal','equipo','estilista','servicio','precio','producto','salon','negocio','rentable','ganancia','utilidad','propina','reserva','factura','balayage','keratina','manicure','pedicure','blower','tinte','cabello','sales','sell','appointment','client','customer','inventory','commission','expense','budget','goal','staff','team','price','service','business','profit','vendas','estoque','comissoes','orcamento','equipe','servico','preco','salao','negocio','agendamento','gorjeta','lucro'];
+var ASTB_OFF=['presidente','president','clima','weather','chiste','joke','piada','futbol','football','soccer','politica','politics','quien es','who is','quem e','capital de','capital of','horoscopo','loteria','receta de cocina','que hora es en','cuentame un','tell me a joke','bitcoin'];
+function astbBiz(n){for(var i=0;i<ASTB_BIZ.length;i++)if(n.indexOf(ASTB_BIZ[i])>=0)return true;return false}
+function astbNamed(n){
+  var i,j;
+  for(i=0;i<ASTB_CLIENTS.length;i++)for(j=0;j<ASTB_CLIENTS[i].k.length;j++)if(n.indexOf(ASTB_CLIENTS[i].k[j])>=0)return true;
+  for(i=0;i<ASTB_STAFF.length;i++)for(j=0;j<ASTB_STAFF[i].k.length;j++)if(n.indexOf(ASTB_STAFF[i].k[j])>=0)return true;
+  for(i=0;i<ASTB_SVC.length;i++)if(n.indexOf(ASTB_SVC[i][0])>=0)return true;
+  return false;
+}
+function astbOff(n){for(var i=0;i<ASTB_OFF.length;i++)if(n.indexOf(ASTB_OFF[i])>=0)return true;return false}
+function astbMatch(n){
+  var i,j;
+  for(i=0;i<ASTB_INTENTS.length;i++)for(j=0;j<ASTB_INTENTS[i].ph.length;j++)if(n===ASTB_INTENTS[i].ph[j])return {it:ASTB_INTENTS[i],slot:slotOf(n)};
+  var best=null,bs=0;
+  var iset={};n.split(' ').forEach(function(w){if(w)iset[w]=1});
+  for(i=0;i<ASTB_INTENTS.length;i++)for(j=0;j<ASTB_INTENTS[i].ph.length;j++){
+    var p=ASTB_INTENTS[i].ph[j],pset={},inter=0,union=0,k;
+    p.split(' ').forEach(function(w){if(w)pset[w]=1});
+    for(k in pset){union++;if(iset[k])inter++}
+    for(k in iset)if(!pset[k])union++;
+    if(!union)continue;
+    var sc=inter/union,all=true;
+    for(k in pset)if(!iset[k]){all=false;break}
+    if(all)sc=Math.max(sc,0.95);
+    if(sc>bs){bs=sc;best=ASTB_INTENTS[i]}
+  }
+  if(best&&bs>=0.85)return {it:best,slot:slotOf(n)};
+  return null;
+}
+var ASTB_SCREENS=[['agenda','Agenda','agenda','agenda'],['clientes','Clientes','clientes','clientes'],['monitor','Monitor','monitor','monitor'],['inventario','Inventario','inventario','inventario'],['presupuesto','Presupuesto','financiero','fin-pre'],['comisiones','Comisiones','financiero','fin-com'],['precios','Precios','ventas','precios'],['cobranza','Cobranza','ventas','cobranza'],['ventas','Ventas','ventas','ventas'],['gastos','Egresos','egresos','eg-carga'],['egresos','Egresos','egresos','eg-carga'],['meta','Meta de venta','financiero','fin-meta']];
+function astbAbrir(n,l){
+  if(!/^(abre|abrir|ve a|open|abra|vai para|ir a)\s/.test(n))return null;
+  for(var i=0;i<ASTB_SCREENS.length;i++)if(n.indexOf(ASTB_SCREENS[i][0])>=0){
+    var sc=ASTB_SCREENS[i];
+    return {text:pk(l,'Abriendo '+sc[1]+'.','Opening '+sc[1]+'.','Abrindo '+sc[1]+'.'),route:'preset',lang:l,nav:{pv:sc[2],dv:sc[3]}};
+  }
+  return null;
+}
+function astbGuard(l){
+  ASTB_off++;
+  if(ASTB_off>=2)return {text:ASTB_G2[l],chips:ASTB_GCHIPS[l],route:'preset',lang:l};
+  return {text:ASTB_G1[l],route:'preset',lang:l};
+}
+var ASTB_CLIENTS=[
+ {k:['daniela ruiz','daniela'],t:'Daniela Ruiz: tu cliente de mayor valor. Gastó $19,200.00 en 12 visitas; última visita 12/2026. Teléfono +1 555 0100. Estado: Activo.'},
+ {k:['sofia reyes','sofia'],t:'Sofía Reyes: gastó $4,500.00 en 2 visitas; última visita 12/2026. Teléfono +1 555 0102. Estado: Activo.'},
+ {k:['camila ortiz','camila'],t:'Camila Ortiz: gastó $1,600.00 en 1 visita; última visita 12/2026. Teléfono +1 555 0103. Tiene una cita el 24/12/2026 (Brushing, Estilista 3).'},
+ {k:['maria garcia','maria'],t:'María García: todavía no registra visitas ($0.00) y está Inactiva. Es tu cliente a reactivar: escríbele hoy. Teléfono +1 555 0101.'},
+ {k:['ana lopez','ana'],t:'Ana López: gastó $225.00 en 1 visita; última visita 08/2026. Teléfono +1 555 0106. No viene desde agosto: buena candidata para reactivar.'},
+ {k:['cliente 1','cliente1'],t:'Cliente 1: gastó $8,400.00 en 3 visitas; última visita 12/2026. Hoy tiene Balayage a las 3:00 p. m. con Estilista 2.'},
+ {k:['cliente 2','cliente2'],t:'Cliente 2: gastó $1,200.00 en 2 visitas; última visita 12/2026. Hoy tiene Corte a las 11:00 a. m. con Estilista 3.'},
+ {k:['cliente 3','cliente3'],t:'Cliente 3: gastó $600.00 en 1 visita; última visita 09/2026. No viene desde septiembre.'}];
+var ASTB_STAFF=[
+ {k:['estilista 1'],t:'Estilista 1 es el Dueño. Esta semana: 1 línea comisionable, venta neta $55.00 y comisión a pagar $27.50.'},
+ {k:['estilista 2'],t:'Estilista 2 es tu Colorista y quien más vende: $2,400.00 en 1 cita (Balayage). Su comisión es $1,181.76 (50% menos $18.24 de costo de producto).'},
+ {k:['estilista 3'],t:'Estilista 3 es Estilista. Esta semana: 2 líneas comisionables, venta neta $120.00 y comisión a pagar $60.00.'},
+ {k:['estilista 4'],t:'Estilista 4 es tu Manicurista. Teléfono +1 555 0104. Sin líneas comisionables esta semana en los datos de muestra.'},
+ {k:['recepcion'],t:'Recepción es tu Front desk. Teléfono +1 555 0105. Atiende la agenda y la cobranza en caja.'}];
+var ASTB_SVC=[['balayage','$2,400.00','180 min','50%'],['baby lights','$1,800.00','150 min','50%'],['mechas','$1,200.00','120 min','50%'],['alisado japones','$250.00','180 min','50%'],['nanoplastia','$220.00','150 min','50%'],['brazilian blowout','$200.00','120 min','50%'],['taninoplastia','$200.00','150 min','50%'],['keratina','$180.00','120 min','50%'],['cirugia capilar','$180.00','120 min','50%'],['extensiones','$150.00','120 min','50%'],['alisado','$120.00','120 min','50%'],['color corte','$120.00','120 min','50%'],['botox capilar','$100.00','90 min','50%'],['color blower','$95.00','90 min','50%'],['color','$85.00','75 min','50%'],['acrilico','$90.00','120 min','40%'],['gel x','$80.00','120 min','40%'],['tinte','$75.00','60 min','50%'],['maquillaje','$70.00','60 min','50%'],['corte barba','$65.00','75 min','50%'],['corte dama','$55.00','60 min','50%'],['corte caballero','$45.00','45 min','50%'],['manicure pedicure','$45.00','90 min','40%'],['tratamiento','$40.00','45 min','50%'],['pedicure','$30.00','50 min','40%'],['blower','$30.00','45 min','50%'],['manicure','$25.00','45 min','40%'],['barba','$25.00','30 min','50%'],['lavado','$15.00','20 min','50%'],['corte','desde $45.00','45 a 75 min','50%']];
+function astbAI(n,raw,l){
+  var i,j;
+  for(i=0;i<ASTB_CLIENTS.length;i++)for(j=0;j<ASTB_CLIENTS[i].k.length;j++)if(n.indexOf(ASTB_CLIENTS[i].k[j])>=0)return {text:pk(l,ASTB_CLIENTS[i].t,ASTB_CLIENTS[i].t,ASTB_CLIENTS[i].t),link:L_CLI};
+  for(i=0;i<ASTB_STAFF.length;i++)for(j=0;j<ASTB_STAFF[i].k.length;j++)if(n.indexOf(ASTB_STAFF[i].k[j])>=0)return {text:pk(l,ASTB_STAFF[i].t,ASTB_STAFF[i].t,ASTB_STAFF[i].t),link:L_PER};
+  for(i=0;i<ASTB_SVC.length;i++)if(n.indexOf(ASTB_SVC[i][0])>=0){
+    var sv=ASTB_SVC[i],nm=sv[0].charAt(0).toUpperCase()+sv[0].slice(1);
+    return {text:pk(l,nm+': desde '+sv[1]+' · '+sv[2]+' · comisión '+sv[3]+'. Está en tu catálogo de servicios.',nm+': from '+sv[1]+' · '+sv[2]+' · commission '+sv[3]+'. It is in your service catalog.',nm+': a partir de '+sv[1]+' · '+sv[2]+' · comissão '+sv[3]+'. Está no seu catálogo de serviços.'),link:{t:'Ver precios',pv:'ventas',dv:'precios'}};
+  }
+  return {text:pk(l,
+   'Con los datos de Studio Bella te respondo: este mes vas en $2,755.00 de $21,137.02 de meta (13%), hoy vendiste $23,850.00 en 15 tickets, tienes 2 citas hoy y $190.80 pendiente por cobrar. Si me preguntas con un comando directo (ventas, agenda, stock, comisiones), la próxima vez entra como preset gratis.',
+   'From Studio Bella\u2019s data: this month you are at $2,755.00 of a $21,137.02 goal (13%), today you sold $23,850.00 in 15 tickets, you have 2 appointments today and $190.80 pending to collect. Ask me with a direct command (sales, agenda, stock, commissions) and next time it runs as a free preset.',
+   'Com os dados do Studio Bella: este mês você está em $2,755.00 de $21,137.02 de meta (13%), hoje vendeu $23,850.00 em 15 tickets, tem 2 compromissos hoje e $190.80 pendente a receber. Pergunte com um comando direto (vendas, agenda, estoque, comissões) e da próxima vez entra como preset grátis.'),
+   strip:[{l:'VENTA NETA MES',v:'$2,755.00'},{l:'VENTAS HOY',v:'$23,850.00'},{l:'PENDIENTE',v:'$190.80'}],link:L_MON};
+}
+function wr(r,route,l){r.route=route;r.lang=l;return r}
+function brainRoute(raw){
+  var n=bnorm(raw),l=bLang(raw,n);
+  if(n.indexOf('probar limite')>=0){ASTB_spend=2.50;astbMeter();return wr({text:pk(l,'Listo: puse el medidor de IA en $2.50 para la prueba. La IA sigue abierta, pero se cierra sola al llegar a $3.00. Los presets siempre son gratis.','Done: I set the AI meter to $2.50 for the test. AI stays open, but it closes by itself at $3.00. Presets are always free.','Pronto: coloquei o medidor de IA em $2.50 para o teste. A IA continua aberta, mas fecha sozinha aos $3.00. Os presets são sempre grátis.')},'preset',l)}
+  if(n.indexOf('probar cierre')>=0){ASTB_spend=3.00;astbMeter();return wr({text:ASTB_GOV[l]},'gov',l)}
+  if(ASTB_cache[n]){var c=ASTB_cache[n];return wr({text:c.text,strip:c.strip,link:c.link},'cache',c.lang)}
+  var fu=ASTB_FU[n];
+  if(fu&&ASTB_last){ASTB_off=0;return wr(ASTB_last.b(fu,l),'preset',l)}
+  var nav=astbAbrir(n,l);if(nav){ASTB_off=0;return nav}
+  var biz=astbBiz(n)||astbNamed(n);
+  if(!biz&&astbOff(n))return astbGuard(l);
+  var hit=astbMatch(n);
+  if(hit){ASTB_off=0;ASTB_last=hit.it.slotOk?hit.it:null;return wr(hit.it.b(hit.slot,l),'preset',l)}
+  if(!biz)return astbGuard(l);
+  if(ASTB_spend>=3)return wr({text:ASTB_GOV[l]},'gov',l);
+  var ra=astbAI(n,raw,l);
+  ASTB_spend+=0.0003;astbMeter();
+  ASTB_cache[n]={text:ra.text,strip:ra.strip,link:ra.link,lang:l};
+  ASTB_off=0;
+  return wr(ra,'ai',l);
+}
+/* ---------- rendering ---------- */
+function astbLog(){return document.getElementById('chatlog')}
+function astbScroll(){var sc=astbLog().closest('.astscroll');if(sc)sc.scrollTop=sc.scrollHeight}
+function astbHideWelcome(){var w=document.getElementById('astwelcome');if(w)w.style.display='none'}
+function astbUser(t){var d=document.createElement('div');d.className='abub me';d.textContent=t;astbLog().appendChild(d);astbScroll()}
+function astbWorking(l){
+  var d=document.createElement('div');d.className='abub bot working';
+  d.innerHTML=ASTB_WORK[l]+'<span class="wdots"><i></i><i></i><i></i></span>';
+  astbLog().appendChild(d);astbScroll();return d;
+}
+function astbRouteLabel(r){
+  if(r==='cache')return 'Guardado · $0.00';
+  if(r==='ai')return 'IA · $0.0003 · guardado como preset';
+  if(r==='gov')return 'Límite de IA · $0.00';
+  return 'Preset · $0.00';
+}
+function astbBot(res){
+  var log=astbLog();
+  var b=document.createElement('div');b.className='abub bot';
+  var btn=document.createElement('button');btn.className='escbtn';btn.setAttribute('aria-label','Escuchar');
+  btn.innerHTML=ASTB_SPK+'<span class="esc-txt">Escuchar</span>';
+  btn.onclick=function(){astbEscuchar(this)};
+  b.appendChild(btn);
+  var tx=document.createElement('div');tx.className='abtxt';tx.textContent=res.text;b.appendChild(tx);
+  if((res.strip&&res.strip.length)||res.link){
+    var st=document.createElement('div');st.className='abstrip';
+    (res.strip||[]).forEach(function(s){var d=document.createElement('div');d.className='st';var sp=document.createElement('span');sp.textContent=s.l;var bb=document.createElement('b');bb.textContent=s.v;d.appendChild(sp);d.appendChild(bb);st.appendChild(d)});
+    if(res.link){var a=document.createElement('button');a.className='ablink';a.textContent=res.link.t;(function(lk){a.onclick=function(){astGo(lk.pv,lk.dv)}})(res.link);st.appendChild(a)}
+    b.appendChild(st);
+  }
+  if(res.chips&&res.chips.length){
+    var g=document.createElement('div');g.className='govchips';
+    res.chips.forEach(function(c){var bt=document.createElement('button');bt.textContent=c;bt.onclick=function(){brainAsk(c)};g.appendChild(bt)});
+    b.appendChild(g);
+  }
+  log.appendChild(b);
+  var rt=document.createElement('div');rt.className='abroute';rt.textContent=astbRouteLabel(res.route);log.appendChild(rt);
+  astbScroll();
+  return b;
+}
+function astbSysBubble(text,l){astbBot({text:text,route:'preset',lang:l})}
+function astbAfter(res){
+  if(res.nav)setTimeout(function(){astGo(res.nav.pv,res.nav.dv)},500);
+  if(ASTB_autoSpeak){
+    astbSpeak(res.text,res.lang,function(){if(ASTB_conv&&ASTB_armed)astbStartRec(true)});
+  }else if(ASTB_conv&&ASTB_armed){
+    setTimeout(function(){astbStartRec(true)},350);
+  }
+}
+function brainAsk(q){
+  q=(q||'').trim();if(!q)return;
+  var l=bLang(q,bnorm(q));ASTB_lastLang=l;
+  astbHideWelcome();astbUser(q);
+  var w=astbWorking(l);
+  setTimeout(function(){var res=brainRoute(q);if(w.parentNode)w.parentNode.removeChild(w);astbBot(res);astbAfter(res)},600);
+}
+/* overrides of the v4 assistant entry points */
+function asstAsk(q){brainAsk(q)}
+function asstSend(){var i=document.getElementById('chatin');if(!i||!i.value.trim())return;var v=i.value;i.value='';brainAsk(v)}
+function asstSendM(){var i=document.getElementById('chatinm');if(!i||!i.value.trim())return;var v=i.value;i.value='';brainAsk(v)}
+function sendChat(){asstSend()}
+function fakeRecord(el){brainMic()}
+function asstReset(){
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  astbStopRec();ASTB_off=0;ASTB_last=null;
+  var log=astbLog();if(log)log.innerHTML='';
+  var w=document.getElementById('astwelcome');if(w)w.style.display='';
+}
+function openAsistente(){document.getElementById('ov-asistente').classList.add('on');astbLangUI();astbMeter()}
+function astGo(pv,dv){
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  astbStopRec();closeOv();
+  if(window.innerWidth<1024){show(pv)}else{dshow(dv,null)}
+}
+function astbTab(which){
+  var t=document.querySelector('#ov-asistente [data-tabs] .tab[data-pane="'+which+'"]');
+  if(t&&!t.classList.contains('on'))t.click();
+}
+/* ---------- speak (TTS) ---------- */
+function astbSpeak(text,lang,cb){
+  if(!('speechSynthesis' in window)){if(cb)cb();return}
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(text);
+  u.lang=ASTB_TTSLANG[lang||ASTB_lastLang]||'es-ES';u.rate=1.0;
+  var done=false;u.onend=u.onerror=function(){if(!done){done=true;if(cb)cb()}};
+  speechSynthesis.speak(u);
+}
+function astbEscuchar(btn){
+  var b=btn.closest('.abub');if(!b)return;
+  var t=b.querySelector('.abtxt');if(t)astbSpeak(t.textContent,ASTB_lastLang,null);
+}
+function astbToggleSpeak(btn){
+  ASTB_autoSpeak=!ASTB_autoSpeak;
+  document.querySelectorAll('.spktgl').forEach(function(x){x.classList.toggle('on',ASTB_autoSpeak)});
+  if(!ASTB_autoSpeak&&window.speechSynthesis)speechSynthesis.cancel();
+}
+/* ---------- voice (STT) ---------- */
+function astbSR(){return window.SpeechRecognition||window.webkitSpeechRecognition}
+function astbMicUI(on){
+  document.querySelectorAll('.astmic,.pmic').forEach(function(b){b.classList.toggle('listening',on)});
+  var lab=document.getElementById('pmiclab');
+  if(lab)lab.textContent=on?ASTB_LISTEN[(typeof curLang!=='undefined'&&curLang)||'ES']:ASTB_GRAB[(typeof curLang!=='undefined'&&curLang)||'ES'];
+}
+function astbStartRec(fromChain){
+  if(ASTB_listening)return;
+  var SR=astbSR(),l=(typeof curLang!=='undefined'&&curLang)||'ES';
+  if(!SR){astbSysBubble(ASTB_MICBLOCK[l],l);return}
+  if(!fromChain)ASTB_armed=ASTB_conv;
+  var r;try{r=new SR()}catch(e){astbSysBubble(ASTB_MICBLOCK[l],l);return}
+  ASTB_rec=r;r.lang=ASTB_TTSLANG[l]||'es-ES';r.interimResults=false;r.continuous=false;
+  r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;ASTB_listening=false;astbMicUI(false);if(t.trim())brainAsk(t)};
+  r.onerror=function(e){ASTB_listening=false;astbMicUI(false);if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){ASTB_armed=false;astbSysBubble(ASTB_MICBLOCK[l],l)}};
+  r.onend=function(){if(ASTB_listening){ASTB_listening=false;astbMicUI(false)}};
+  try{r.start();ASTB_listening=true;astbMicUI(true)}catch(e){ASTB_listening=false;astbMicUI(false)}
+}
+function astbStopRec(){if(ASTB_rec){try{ASTB_rec.stop()}catch(e){}}ASTB_listening=false;astbMicUI(false)}
+function brainMic(){
+  if(window.speechSynthesis)speechSynthesis.cancel(); /* barge-in */
+  if(ASTB_micT&&Date.now()-ASTB_micT>600){ASTB_micT=0;astbToggleConv();return}
+  if(ASTB_listening){ASTB_armed=false;astbStopRec();return}
+  astbStartRec(false);
+}
+function astbToggleConv(){
+  ASTB_conv=!ASTB_conv;
+  var b=document.getElementById('convbtn');if(b)b.classList.toggle('on',ASTB_conv);
+  var h=document.getElementById('convhint'),l=(typeof curLang!=='undefined'&&curLang)||'ES';
+  if(h)h.textContent=ASTB_conv?pk(l,'Conversación activa: respondo y vuelvo a escucharte. Toca el micrófono para parar.','Conversation on: I answer and listen again. Tap the mic to stop.','Conversa ativa: respondo e volto a te ouvir. Toque no microfone para parar.'):'';
+  if(ASTB_conv){ASTB_armed=true;astbStartRec(true)}else{ASTB_armed=false;astbStopRec()}
+}
+/* ---------- meter + language UI ---------- */
+function astbMeter(){
+  var el=document.getElementById('astmeter'),tx=document.getElementById('astmeter-txt');if(!el||!tx)return;
+  var l=(typeof curLang!=='undefined'&&curLang)||'ES';
+  var amt;
+  if(ASTB_spend===0)amt='$0.00';else if(ASTB_spend<0.01)amt='$'+ASTB_spend.toFixed(4);else amt='$'+ASTB_spend.toFixed(2);
+  var base=pk(l,'IA este mes: '+amt+' de $3.00 · Presets: gratis, sin límite · Se reinicia el 1 de enero','AI this month: '+amt+' of $3.00 · Presets: free, unlimited · Resets January 1','IA este mês: '+amt+' de $3.00 · Presets: grátis, sem limite · Reinicia em 1º de janeiro');
+  if(ASTB_spend>=3){el.className='closed';tx.textContent=base+pk(l,' · Límite alcanzado: IA pausada, los presets siguen',' · Limit reached: AI paused, presets keep working',' · Limite atingido: IA pausada, os presets continuam')}
+  else if(ASTB_spend>=2.5){el.className='warn';tx.textContent=base+pk(l,' · Cerca del límite: la IA se pausará a los $3.00',' · Near the limit: AI will pause at $3.00',' · Perto do limite: a IA pausará aos $3.00')}
+  else{el.className='';tx.textContent=base}
+}
+function astbLangUI(){
+  var l=(typeof curLang!=='undefined'&&curLang)||'ES';
+  var d=document.getElementById('chatin');if(d)d.placeholder=pk(l,'Pregunta sobre tu salón...','Ask about your salon...','Pergunte sobre o seu salão...');
+  var m=document.getElementById('chatinm');if(m)m.placeholder=pk(l,'Escribe o graba tu mensaje...','Type or record your message...','Escreva ou grave sua mensagem...');
+  var lab=document.getElementById('pmiclab');if(lab&&!ASTB_listening)lab.textContent=ASTB_GRAB[l];
+  astbMeter();
+}
+/* ---------- comandos: phone (probe) ---------- */
+var PMCATS=[
+ {n:'Ventas y dinero',c:60,prev:['¿Voy bien con mi meta?','¿Soy rentable este mes?','¿Cuánto vendimos este año?'],
+  full:['¿Cuántas ventas esta semana?','¿Cuántas ventas hoy?','Ventas de este mes.','Ventas del mes pasado.','¿Ventas de ayer?','¿Vendí más que ayer?','¿Hay tickets sin pagar?','¿Cuánto en efectivo y cuánto con tarjeta este mes?','¿Cuánto en efectivo y cuánto con tarjeta hoy?','¿En qué fecha vendimos más este mes?','¿Qué se vende más?','Cuántos tickets este mes','Ventas de hoy.','¿Cuánto vendí ayer?','Ventas de esta semana.','¿Cuánto vendí esta semana?','¿Cuánto vendí este mes?','Ventas del año.','¿Cuántos tickets hoy?','Ticket promedio de hoy.','Ticket promedio del mes.','¿Cuánto cobré hoy?','¿Cuánto falta para la meta?','Ventas por servicio.','Ventas por estilista.','¿Qué día vendí más esta semana?']},
+ {n:'Agenda y citas',c:58,prev:['¿Qué citas tengo hoy?','Citas de la próxima semana.','Citas de ayer.'],
+  full:['Agenda de mañana.','¿Cuántas citas tengo esta semana?','Citas canceladas este mes.','¿Quién tiene cita a las 3?','Lista de espera.','Agenda de hoy.','Agenda de la semana.']},
+ {n:'Clientes y servicios',c:60,prev:['¿Cuál es mi mejor cliente?','Clientes nuevos este mes.','Clientes que no vienen desde hace tiempo.'],
+  full:['¿Cuánto cuesta el Balayage?','Precios de servicios.','Clientes a reactivar.','¿Cuántos clientes tengo?','Clientes nuevos.','¿Quién es Daniela Ruiz?']},
+ {n:'Informes y metas',c:44,prev:['Gastos vs presupuesto.','Estado del presupuesto.','¿Qué meta fijamos este mes?'],
+  full:['Resumen del día.','Ganancia del mes.','¿Soy rentable?','Actividad de hoy.','Ventas vs meta.','Meta mensual.']},
+ {n:'Caja y pagos',c:37,prev:['¿Hay tickets sin pagar?','¿Cuánto en efectivo y cuánto con tarjeta hoy?','Comisiones'],
+  full:['Pendiente por cobrar.','Cierre de caja.','Propinas del mes.','¿Cuánto cobré hoy?','Efectivo y tarjeta.','Cuántos tickets hoy.']},
+ {n:'Personal',c:27,prev:['Propinas de hoy.','Propinas del mes.','Propinas de [estilista].'],
+  full:['¿Quién vendió más?','Mi equipo.','Comisiones por estilista.','¿Quién es Estilista 2?']},
+ {n:'Ajustes',c:21,prev:['Abre la agenda.','Ve al presupuesto.','Abre clientes.'],
+  full:['Abre el monitor.','Abre inventario.','Abre ventas.','¿Qué puedes hacer?','Abre comisiones.']}
+];
+function pmRender(){
+  var box=document.getElementById('pmcmd');if(!box)return;
+  var h='<div class="pmsearch"><input id="pmsearch" placeholder="Buscar por palabra…" oninput="pmFilter(this.value)"><b>307</b></div><div class="pmscroll">';
+  PMCATS.forEach(function(c,i){
+    h+='<div class="pmcat'+(i===0?' open':'')+'"><button class="pmhd" onclick="pmAcc(this)"><b>'+c.n+'</b><span class="pmcnt">'+c.c+'</span><span class="pmchev">›</span></button><div class="pmbd">';
+    c.prev.forEach(function(r){h+='<button class="pmrow" onclick="pmAsk(this)"><span>'+r+'</span><span class="pmch">›</span></button>'});
+    h+='<a class="pmmore" onclick="pmMore(this)">Ver los '+c.c+' comandos &gt;</a><div class="pmfull" style="display:none">';
+    c.full.forEach(function(r){h+='<button class="pmrow" onclick="pmAsk(this)"><span>'+r+'</span><span class="pmch">›</span></button>'});
+    h+='<a class="pmless" onclick="pmLess(this)">Ver menos</a></div></div></div>';
+  });
+  h+='</div>';box.innerHTML=h;
+}
+function pmAcc(btn){btn.closest('.pmcat').classList.toggle('open')}
+function pmMore(a){var f=a.nextElementSibling;if(f)f.style.display='block';a.style.display='none'}
+function pmLess(a){var f=a.closest('.pmfull');if(f)f.style.display='none';var m=f?a.previousElementSibling:null;if(m)m.style.display='block'}
+function pmAsk(btn){var s=btn.querySelector('span');brainAsk(s?s.textContent:btn.textContent);astbTab('chat')}
+function pmFilter(q){
+  var n=bnorm(q);
+  document.querySelectorAll('#pmcmd .pmcat').forEach(function(cat){
+    var any=false;
+    cat.querySelectorAll('.pmrow').forEach(function(r){var ok=!n||bnorm(r.textContent).indexOf(n)>=0;r.style.display=ok?'':'none';if(ok)any=true});
+    var nm=bnorm(cat.querySelector('.pmhd b').textContent);
+    cat.style.display=(any||!n||nm.indexOf(n)>=0)?'':'none';
+    if(n)cat.classList.add('open');
+  });
+}
+function astbFilterDeskCmd(q){
+  var n=bnorm(q);
+  document.querySelectorAll('#ov-asistente .cmdcat').forEach(function(cat){
+    cat.style.display=(!n||bnorm(cat.textContent).indexOf(n)>=0)?'':'none';
+  });
+}
+/* ---------- init ---------- */
+(function(){
+  pmRender();
+  document.querySelectorAll('#ov-asistente .cmdbd div').forEach(function(r){
+    r.addEventListener('click',function(){brainAsk(r.textContent.replace(/^\s*›\s*/,''));astbTab('chat')});
+  });
+  var cs=document.getElementById('cmdsearch');
+  if(cs)cs.addEventListener('input',function(){astbFilterDeskCmd(cs.value)});
+  document.querySelectorAll('.astmic,.pmic').forEach(function(b){
+    b.addEventListener('pointerdown',function(){ASTB_micT=Date.now()});
+  });
+  document.querySelectorAll('.lang').forEach(function(ch){
+    ch.addEventListener('click',function(){setTimeout(astbLangUI,0)});
+  });
+  document.querySelectorAll('#dtop .dseg button').forEach(function(b){
+    b.addEventListener('click',function(){
+      curLang=b.textContent.trim();
+      document.querySelectorAll('#dtop .dseg button').forEach(function(x){x.classList.toggle('on',x===b)});
+      astbLangUI();
+    });
+  });
+  astbMeter();
+})();
+
 </script>
 </body>
 </html>
