@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EBai App — EasyBeautyAI Playground</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1a0b2e;--card:#2a1545;--card2:#341b57;--line:#4a2d78;--lilac:#c4a6f5;--purple:#8b5cf6;--purple2:#7c3aed;--txt:#fff;--mut:#b8a6d9;--green:#34d399;--pink:#f472b6;--red:#f87171;--blue:#60a5fa;--amber:#fbbf24}
+body{background:#0d0518;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.app{max-width:430px;margin:0 auto;background:var(--bg);min-height:100vh;padding-bottom:92px;position:relative}
+header{position:sticky;top:0;z-index:30;background:#150826;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.logo{font-weight:900;letter-spacing:.5px;font-size:15px}
+.logo span{color:var(--lilac)}
+.salon{font-size:12px;color:var(--mut)}
+.hsp{flex:1}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:4px 9px;font-size:11px;cursor:pointer}
+.chip.on{background:var(--purple2);color:#fff;border-color:var(--purple2)}
+.iconbtn{background:none;border:none;color:var(--lilac);cursor:pointer;padding:4px}
+.iconbtn svg{width:20px;height:20px;display:block}
+.banner{background:linear-gradient(90deg,#7c3aed,#a855f7);text-align:center;font-size:12px;padding:6px;font-weight:700}
+main{padding:14px}
+.view{display:none}
+.view.on{display:block}
+h1{font-size:20px;margin-bottom:4px}
+h2{font-size:16px;margin:14px 0 8px}
+.sub{color:var(--mut);font-size:12px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.big{font-size:24px;font-weight:800}
+.lbl{font-size:12px;color:var(--mut)}
+.pos{color:var(--green)} .neg{color:var(--red)} .pink{color:var(--pink)} .lil{color:var(--lilac)} .amb{color:var(--amber)}
+.bar{height:10px;background:#170a2c;border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#c4a6f5)}
+.btn{background:var(--purple2);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--lilac)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.row.between{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;background:#170a2c;color:var(--lilac);border:1px solid var(--line)}
+.tag.g{color:var(--green)} .tag.r{color:var(--red)} .tag.b{color:var(--blue)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.tab{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer}
+.tab.on{background:var(--purple2);color:#fff;border-color:var(--purple2)}
+.pane{display:none}.pane.on{display:block}
+input,select,textarea{width:100%;background:#170a2c;border:1px solid var(--line);color:#fff;border-radius:10px;padding:10px;font-size:14px;margin:4px 0 10px}
+label{font-size:12px;color:var(--mut)}
+.search{margin-bottom:10px}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--purple2);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut);font-size:13px;background:var(--card)}
+.switch{width:46px;height:26px;border-radius:99px;background:var(--purple2);position:relative;flex:none;cursor:pointer}
+.switch:after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;right:3px}
+.switch.off{background:#4a2d78}.switch.off:after{right:auto;left:3px}
+.faq{border-bottom:1px solid var(--line);padding:10px 0;cursor:pointer}
+.faq .a{display:none;color:var(--mut);font-size:13px;padding-top:6px}
+.faq.open .a{display:block}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#150826;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-end;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:40}
+.navb{background:none;border:none;color:var(--mut);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;width:62px}
+.navb svg{width:21px;height:21px}
+.navb.on{color:var(--lilac)}
+.micbtn{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);border:3px solid #c4a6f5;display:flex;align-items:center;justify-content:center;margin-top:-26px;cursor:pointer;box-shadow:0 6px 18px rgba(124,58,237,.55)}
+.micbtn svg{width:26px;height:26px;color:#fff}
+.sheet{position:fixed;inset:0;background:rgba(5,2,12,.75);display:none;z-index:60}
+.sheet.on{display:block}
+.sheetbox{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#22103d;border-radius:20px 20px 0 0;padding:18px;max-height:82vh;overflow:auto}
+.mod{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--line);color:#fff;border-radius:12px;padding:13px;margin-bottom:8px;font-size:15px;cursor:pointer;text-align:left}
+.mod svg{width:20px;height:20px;color:var(--lilac)}
+.overlay{position:fixed;inset:0;background:var(--bg);z-index:70;display:none;max-width:430px;margin:0 auto;left:0;right:0;flex-direction:column}
+.overlay.on{display:flex}
+.ovhead{padding:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:#150826}
+.ovbody{flex:1;overflow:auto;padding:14px}
+.bubble{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px;max-width:88%;margin-bottom:10px}
+.bubble.me{margin-left:auto;background:var(--purple2)}
+.grabar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);border:3px solid #c4a6f5;margin:14px auto;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff}
+.grabar svg{width:36px;height:36px}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.agrid{border-collapse:collapse;font-size:11px;min-width:560px;width:100%}
+.agrid th,.agrid td{border:1px solid #3a2060;padding:5px;height:34px;vertical-align:top}
+.agrid th{background:var(--card);color:var(--lilac)}
+.blk{border-radius:6px;padding:3px 5px;font-size:10px;line-height:1.25}
+.blk.pend{background:#1d4ed8}.blk.done{background:#047857}.blk.purp{background:#7c3aed}
+.foot{font-size:11px;color:var(--mut);text-align:center;padding:10px 0 2px}
+.donut{width:90px;height:90px;border-radius:50%;background:conic-gradient(#8b5cf6 0 62%,#f472b6 62% 100%);display:flex;align-items:center;justify-content:center;flex:none}
+.donut i{width:56px;height:56px;border-radius:50%;background:var(--card);display:block}
+.mini{font-size:11px;color:var(--mut)}
+.star{color:var(--amber);font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div><div class="logo">EASY<span>BEAUTY</span>AI</div><div class="salon">Studio Bella</div></div>
+  <div class="hsp"></div>
+  <button class="chip lang on" data-l="ES">ES</button>
+  <button class="chip lang" data-l="EN">EN</button>
+  <button class="chip lang" data-l="PT">PT</button>
+  <button class="iconbtn" onclick="show('ayuda')" aria-label="Ayuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg></button>
+</header>
+<div class="banner">Datos de muestra</div>
+<main>
+<!-- INICIO -->
+<section class="view on" id="v-inicio">
+  <h1>Inicio</h1><div class="sub">Datos del mes · Hoy · 21 dic 2026</div>
+  <div class="row" style="margin-bottom:10px"><button class="btn">+ Nueva venta</button><button class="btn ghost">Cerrar caja</button><span class="tag">Mensual</span><span class="tag">Anual</span></div>
+  <div class="grid2">
+    <div class="card"><div class="lbl">Venta neta</div><div class="big">$2,575</div><div class="mini">Hoy $1,925</div></div>
+    <div class="card"><div class="lbl">Cobrado</div><div class="big pos">$2,729.50</div></div>
+    <div class="card"><div class="lbl">Ticket promedio</div><div class="big">$643.75</div></div>
+    <div class="card"><div class="lbl">Pendiente</div><div class="big neg">$190.80</div><div class="mini">1 por cobrar</div></div>
+  </div>
+  <div class="card"><div class="row between"><b>Meta de venta</b><b class="lil">$3,500</b></div>
+    <div class="bar"><i style="width:73.6%"></i></div>
+    <div class="mini">73.6% · faltan $925 · ticket objetivo $650 · clientes del mes 8</div></div>
+  <div class="card"><b>Tendencia de ventas</b><svg viewBox="0 0 320 90" style="width:100%;margin-top:8px"><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12" fill="none" stroke="#a855f7" stroke-width="3"/><polyline points="0,70 45,55 90,62 135,38 180,44 225,25 270,30 315,12 315,90 0,90" fill="rgba(168,85,247,.18)" stroke="none"/></svg></div>
+  <div class="card"><b>Ventas por método</b>
+    <div class="row between" style="margin-top:8px"><span>Efectivo</span><b class="pos">$2,229.50</b></div>
+    <div class="row between" style="margin-top:6px"><span>Tarjeta</span><b>$500.00</b></div></div>
+  <div class="card"><b class="lil">Insight de IA</b><p style="font-size:13px;margin-top:6px">Las ventas de hoy superan el promedio del mes. Color es tu servicio estrella: sigue ofreciéndolo en cada visita.</p></div>
+  <h2>Últimos tickets</h2>
+  <div class="card" style="padding:6px 12px"><table>
+    <tr><th>Ticket</th><th>Cliente</th><th>Método</th><th>Hora</th><th>Total</th><th>Estado</th></tr>
+    <tr><td>F-001</td><td>María González</td><td>Efectivo</td><td>10:15</td><td>$650</td><td><span class="tag g">Cobrado</span></td></tr>
+    <tr><td>F-002</td><td>Ana Rodríguez</td><td>Tarjeta</td><td>11:40</td><td>$500</td><td><span class="tag g">Cobrado</span></td></tr>
+    <tr><td>F-003</td><td>Carmen López</td><td>Efectivo</td><td>13:05</td><td>$425</td><td><span class="tag g">Cobrado</span></td></tr>
+    <tr><td>F-004</td><td>Lucía Fernández</td><td>Efectivo</td><td>15:20</td><td>$809.50</td><td><span class="tag g">Cobrado</span></td></tr>
+    <tr><td>F-005</td><td>Rosa Martínez</td><td>Efectivo</td><td>16:45</td><td>$190.80</td><td><span class="tag r">Pendiente</span></td></tr>
+  </table><div style="text-align:right;padding:8px 0"><button class="btn sm ghost" onclick="show('ventas')">Ver todo</button></div></div>
+  <div class="foot">EBai Playground — copia de prueba, datos de muestra</div>
+</section>
+
+<!-- MONITOR -->
+<section class="view" id="v-monitor">
+  <h1>Monitor</h1><div class="sub">¿Qué pasó en tu negocio?</div>
+  <div class="tabs"><button class="tab on">Indicadores</button><button class="tab">Estrategia</button><button class="tab">Rentabilidad</button><button class="tab">Facturas y anticipos</button></div>
+  <div class="grid2">
+    <div class="card"><div class="lbl">Ventas y caja</div><div class="big">$2,575</div><div class="mini">Cobrado $2,729.50</div></div>
+    <div class="card"><div class="lbl">Propinas</div><div class="big pos">$154.50</div></div>
+    <div class="card"><div class="lbl">Clientes</div><div class="big">8 <span style="font-size:13px">activos</span></div><div class="mini">7 nuevos · 6 repetidos</div></div>
+    <div class="card"><div class="lbl">Agenda</div><div class="big">4 <span style="font-size:13px">citas</span></div><div class="mini">Hoy 21 dic 2026</div></div>
+    <div class="card"><div class="lbl">Inventario</div><div class="big">10 <span style="font-size:13px">productos</span></div><div class="mini">Valor $5,280.35</div></div>
+    <div class="card"><div class="lbl">Personal</div><div class="big">5 <span style="font-size:13px">activos</span></div></div>
+    <div class="card"><div class="lbl">Caja</div><div class="big pos">Abierta</div><div class="mini">Sin diferencias</div></div>
+  </div>
+  <div class="card"><b>Resumen</b><p style="font-size:13px;margin-top:6px">Ventas firmes, agenda casi llena y un solo producto en bajo stock. Tu punto débil del mes: egresos por encima de las ventas.</p></div>
+</section>
+
+<!-- VENTAS -->
+<section class="view" id="v-ventas">
+  <h1>Ventas</h1>
+  <div class="tabs" data-tabs="ventas">
+    <button class="tab on" data-pane="pv">Punto de ventas</button>
+    <button class="tab" data-pane="cob">Cobranza</button>
+    <button class="tab" data-pane="pre">Precios</button>
+  </div>
+  <div class="pane on" id="pane-pv">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Venta neta</div><b>$2,575</b></div>
+      <div class="card"><div class="lbl">Cobrado</div><b class="pos">$2,729.50</b></div>
+      <div class="card"><div class="lbl">Pendiente</div><b class="neg">$190.80</b></div>
+    </div>
+    <div class="tabs"><button class="tab on">Hoy</button><button class="tab">Semana</button><button class="tab">Mes</button><button class="tab">Año</button></div>
+    <input class="search" placeholder="Buscar cliente o ticket…">
+    <div id="ticketlist"></div>
+    <div class="row"><button class="btn">Registrar pago</button><button class="btn ghost">Descargar CSV</button></div>
+  </div>
+  <div class="pane" id="pane-cob">
+    <div class="card" style="padding:6px 12px"><table>
+      <tr><th>Cliente</th><th>Concepto</th><th>Fecha</th><th>Vence</th><th>Monto</th><th>Cobrar</th><th>Acción</th></tr>
+      <tr><td>Rosa Martínez</td><td>Balayage</td><td>21 dic</td><td>28 dic</td><td class="neg">$190.80</td><td><span class="tag r">Pendiente</span></td><td><button class="btn sm">Cobrar</button></td></tr>
+      <tr><td>María González</td><td>Color completo</td><td>20 dic</td><td>—</td><td class="pos">$650</td><td><span class="tag g">Cobrado</span></td><td>—</td></tr>
+      <tr><td>Ana Rodríguez</td><td>Tratamiento</td><td>19 dic</td><td>—</td><td class="pos">$500</td><td><span class="tag g">Cobrado</span></td><td>—</td></tr>
+    </table></div>
+  </div>
+  <div class="pane" id="pane-pre">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Promedio</div><b>$321.88</b></div>
+      <div class="card"><div class="lbl">Más bajo</div><b>$65</b></div>
+      <div class="card"><div class="lbl">Más alto</div><b>$800</b></div>
+    </div>
+    <div class="tabs"><button class="tab on">Todos</button><button class="tab">Color</button><button class="tab">Corte</button><button class="tab">Servicios</button><button class="tab">Retail</button></div>
+    <div id="pricelist"></div>
+  </div>
+</section>
+
+<!-- INVENTARIO -->
+<section class="view" id="v-inventario">
+  <h1>Inventario</h1>
+  <div class="grid2">
+    <div class="card"><div class="lbl">Valor total</div><div class="big">$5,280.35</div></div>
+    <div class="card"><div class="lbl">Productos</div><div class="big">10</div></div>
+    <div class="card"><div class="lbl">Bajo stock</div><div class="big amb">1</div></div>
+    <div class="card"><div class="lbl">Sin stock</div><div class="big">0</div></div>
+  </div>
+  <div class="tabs"><button class="tab on">Todos</button><button class="tab">Bajo stock</button><button class="tab">Sin stock</button></div>
+  <input class="search" placeholder="Buscar producto…">
+  <div id="prodlist"></div>
+</section>
+
+<!-- CATALOGO -->
+<section class="view" id="v-catalogo">
+  <h1>Catálogo</h1>
+  <div class="tabs" data-tabs="catalogo">
+    <button class="tab on" data-pane="serv">Servicios</button>
+    <button class="tab" data-pane="prod">Productos</button>
+    <button class="tab" data-pane="rec">Recetas</button>
+    <button class="tab" data-pane="pers">Personal</button>
+    <button class="tab" data-pane="comi">Comisiones</button>
+    <button class="tab" data-pane="tienda">Tienda</button>
+  </div>
+  <div class="pane on" id="pane-serv">
+    <div class="card row"><div class="donut"><i></i></div><div><b>8 servicios</b><div class="mini">Color 5 · Corte 3</div><div class="mini">Costo por clase: Color 62% · Corte 38%</div></div></div>
+    <div id="servlist"></div>
+  </div>
+  <div class="pane" id="pane-prod"><div class="card"><b>Insumos</b><div class="mini">Total 10 productos — ver Inventario</div><div style="margin-top:8px"><button class="btn sm" onclick="show('inventario')">Abrir inventario</button></div></div></div>
+  <div class="pane" id="pane-rec">
+    <div class="card"><b>8 recetas</b><div class="mini">37.5% aplicadas</div><div class="bar"><i style="width:37.5%"></i></div></div>
+    <div class="card row between"><span>Receta Balayage Signature</span><span class="tag g">Aplicada</span></div>
+    <div class="card row between"><span>Receta Color Raíz</span><span class="tag g">Aplicada</span></div>
+    <div class="card row between"><span>Receta Tratamiento Keratina</span><span class="tag">Pendiente</span></div>
+  </div>
+  <div class="pane" id="pane-pers"><div id="stafflist"></div></div>
+  <div class="pane" id="pane-comi">
+    <div class="grid2"><div class="card"><div class="lbl">Total comisiones</div><div class="big">$644</div></div>
+    <div class="card"><div class="lbl">Promedio</div><div class="big">25%</div></div></div>
+    <div class="card row between"><span>Valentina Ríos</span><b>$241.50</b></div>
+    <div class="card row between"><span>Camila Duarte</span><b>$188.00</b></div>
+    <div class="card row between"><span>Sofía Herrera</span><b>$129.50</b></div>
+    <div class="card row between"><span>Daniela Paz</span><b>$85.00</b></div>
+  </div>
+  <div class="pane" id="pane-tienda"><div class="empty">Próximamente. Aquí podrás vender productos en línea.</div></div>
+</section>
+
+<!-- CLIENTES -->
+<section class="view" id="v-clientes">
+  <h1>Clientes</h1>
+  <div class="tabs" data-tabs="clientes">
+    <button class="tab on" data-pane="dir">Directorio</button>
+    <button class="tab" data-pane="res">Reseñas</button>
+    <button class="tab" data-pane="des">Lista de deseos</button>
+  </div>
+  <div class="pane on" id="pane-dir">
+    <div class="grid3">
+      <div class="card"><div class="lbl">Total</div><b>8</b></div>
+      <div class="card"><div class="lbl">Nuevos</div><b>7</b></div>
+      <div class="card"><div class="lbl">Recurrentes</div><b>1</b></div>
+      <div class="card"><div class="lbl">Saldo pend.</div><b class="neg">$190.80</b></div>
+      <div class="card"><div class="lbl">Cliente top</div><b>$1,700</b></div>
+    </div>
+    <div id="clientlist"></div>
+  </div>
+  <div class="pane" id="pane-res">
+    <div class="card"><b>Google Business</b><div class="mini" style="margin:6px 0">No conectado. Conecta tu perfil para recibir reseñas desde tu enlace de reservas.</div>
+    <div class="row"><button class="btn sm" onclick="show('reservar')">Ir a ajustes de reservas</button><button class="btn sm ghost">Descargar póster</button></div></div>
+  </div>
+  <div class="pane" id="pane-des"><div class="empty">La lista de deseos está vacía. Cuando un cliente guarde un servicio favorito, aparecerá aquí.</div></div>
+</section>
+
+<!-- AGENDA -->
+<section class="view" id="v-agenda">
+  <h1>Agenda</h1><div class="sub">Hoy · lunes 21 dic 2026</div>
+  <div class="row" style="margin-bottom:10px"><button class="btn ghost" onclick="show('reservar')">Reservar en línea</button><button class="btn" onclick="toggleForm()">+ Nueva cita</button></div>
+  <div class="tabs"><button class="tab on">Día</button><button class="tab">Semana</button><button class="tab">Mes</button></div>
+  <div class="tabs"><button class="tab on">Todos</button><button class="tab">Pendientes</button><button class="tab">Realizadas</button><button class="tab">No llegaron</button><button class="tab">Canceladas</button></div>
+  <div class="grid3">
+    <div class="card"><div class="lbl">Citas</div><b id="stat-citas">4</b></div>
+    <div class="card"><div class="lbl">Pendientes</div><b id="stat-pend">1</b></div>
+    <div class="card"><div class="lbl">Realizadas</div><b>3</b></div>
+  </div>
+  <div class="gridwrap"><table class="agrid" id="agrid"></table></div>
+  <div class="card" style="margin-top:10px"><b>Resumen del día</b>
+    <div class="row between" style="margin-top:6px"><span>Horas trabajadas</span><b>6h 30m</b></div>
+    <div class="row between" style="margin-top:4px"><span>Ingresos</span><b class="pos">$2,575</b></div></div>
+  <div class="card" id="citaform" style="display:none">
+    <b>Nueva cita</b>
+    <label>Cliente</label><input id="f-cliente" placeholder="Nombre del cliente">
+    <label>Servicio</label><select id="f-servicio"><option>Color completo</option><option>Balayage</option><option>Corte de dama</option><option>Blower / Secado</option><option>Tratamiento</option></select>
+    <label>Fecha</label><input id="f-fecha" type="date" value="2026-12-21">
+    <label>Hora de inicio</label><input id="f-hora" type="time" value="10:00">
+    <label>Duración (min)</label><input id="f-dur" type="number" value="60">
+    <label>Empleado</label><select id="f-emp"><option>Valentina Ríos</option><option>Camila Duarte</option><option>Sofía Herrera</option><option>Daniela Paz</option><option>Martín Vega</option></select>
+    <label>Estado</label><select id="f-estado"><option>Pendiente</option><option>Realizada</option><option>Cancelada</option><option>No llegó</option></select>
+    <label>Notas</label><textarea id="f-notas" rows="2"></textarea>
+    <div class="row"><button class="btn ghost" onclick="toggleForm()">Cancelar</button><button class="btn" onclick="saveCita()">Guardar cita</button></div>
+  </div>
+</section>
+
+<!-- RESERVAR EN LINEA -->
+<section class="view" id="v-reservar">
+  <h1>Reservar en línea</h1><div class="sub">Configura tu página pública de reservas</div>
+  <div class="card"><b>Tu enlace</b>
+    <div class="grid2" style="margin-top:8px"><div><div class="lbl">Vistas</div><b>0</b></div><div><div class="lbl">Reservas</div><b>0</b></div></div>
+    <div class="row between" style="margin-top:10px"><span>Reservas en línea activas</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm">Copiar enlace</button><button class="btn sm ghost">Descargar póster QR</button><button class="btn sm ghost">Subir logo</button></div>
+    <div class="empty" style="margin-top:10px">Vista previa vacía hasta que guardes tu enlace.</div>
+  </div>
+  <h2>Ajustes</h2>
+  <div class="card">
+    <label>Enlace del salón</label><input value="studio-bella">
+    <label>Cobro al reservar</label><select><option selected>Sin depósito</option><option>Depósito</option><option>Pago completo</option></select>
+    <label>Depósito %</label><input type="number" value="30">
+    <label>Política de cancelación</label><select><option selected>Flexible</option><option>Moderada</option><option>Estricta</option></select>
+    <label>Penalización no-show %</label><input type="number" value="50">
+    <label>Tiempo de gracia (min)</label><input type="number" value="15">
+    <label>Días para reservar</label><input type="number" value="30">
+    <label>Mensaje de confirmación</label><textarea rows="2">Gracias por reservar en Studio Bella. Te esperamos.</textarea>
+    <div class="row between" style="margin-top:6px"><span style="font-size:14px">Permitir comentarios</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+    <div class="row between" style="margin-top:10px"><span style="font-size:14px">Mostrar precios</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+    <div style="margin-top:12px"><button class="btn">Guardar ajustes</button></div>
+  </div>
+  <h2>Lista de espera</h2>
+  <div class="empty">Sin clientes en espera</div>
+  <div style="margin-top:8px"><button class="btn ghost sm">Ver lista</button></div>
+</section>
+
+<!-- EGRESOS -->
+<section class="view" id="v-egresos">
+  <h1>Control de egresos</h1>
+  <div class="tabs"><button class="tab on">Carga</button><button class="tab">Monitor · Auditoría</button></div>
+  <div class="grid3">
+    <div class="card"><div class="lbl">Total mes</div><b class="neg">$3,106.50</b></div>
+    <div class="card"><div class="lbl">Confirmadas</div><b>3</b></div>
+    <div class="card"><div class="lbl">Sin confirmar</div><b class="amb">29</b></div>
+  </div>
+  <div class="tabs"><button class="tab on">2026</button><button class="tab">Dic</button><button class="tab">Nov</button><button class="tab">Oct</button></div>
+  <input class="search" placeholder="Buscar proveedor o folio…">
+  <div class="mini" style="margin-bottom:6px">Historial (3 de 32)</div>
+  <div class="card row between"><div><b>Renta del local</b><div class="mini">Folio E-101 · 1 dic 2026</div></div><div style="text-align:right"><b class="neg">$1,800.00</b><div><span class="tag g">Confirmada</span></div></div></div>
+  <div class="card row between"><div><b>Proveedor de color — LM Supply</b><div class="mini">Folio E-102 · 8 dic 2026</div></div><div style="text-align:right"><b class="neg">$856.50</b><div><span class="tag g">Confirmada</span></div></div></div>
+  <div class="card row between"><div><b>Servicios (luz y agua)</b><div class="mini">Folio E-103 · 15 dic 2026</div></div><div style="text-align:right"><b class="neg">$450.00</b><div><span class="tag g">Confirmada</span></div></div></div>
+</section>
+
+<!-- FINANCIERO -->
+<section class="view" id="v-financiero">
+  <h1>Financiero</h1>
+  <div class="card"><b>Meta de venta</b><div class="mini">Asistente de 6 pasos · Paso actual: tu meta del mes</div>
+    <div class="bar"><i style="width:73.6%"></i></div>
+    <div class="mini">Meta $3,500 · 73.6% alcanzado · faltan $925</div>
+    <div style="margin-top:8px"><button class="btn sm">Continuar el asistente</button></div></div>
+  <h2>Presupuesto</h2>
+  <div class="card" style="padding:6px 12px"><table>
+    <tr><th>Mes</th><th>Presupuesto</th><th>Real</th></tr>
+    <tr><td>ENE</td><td>$3,000</td><td>$0</td></tr><tr><td>FEB</td><td>$3,000</td><td>$0</td></tr>
+    <tr><td>MAR</td><td>$3,200</td><td>$0</td></tr><tr><td>ABR</td><td>$3,200</td><td>$0</td></tr>
+    <tr><td>MAY</td><td>$3,400</td><td>$0</td></tr><tr><td>JUN</td><td>$3,400</td><td>$0</td></tr>
+    <tr><td>JUL</td><td>$3,500</td><td>$0</td></tr><tr><td>AGO</td><td>$3,500</td><td>$0</td></tr>
+    <tr><td>SEP</td><td>$3,500</td><td>$0</td></tr><tr><td>OCT</td><td>$3,500</td><td>$0</td></tr>
+    <tr><td>NOV</td><td>$3,500</td><td>$0</td></tr><tr><td>DIC</td><td>$3,500</td><td>$2,575</td></tr>
+  </table><div class="row" style="padding:8px 0"><button class="btn sm ghost">Restablecer</button><button class="btn sm">Guardar</button></div></div>
+  <h2>Real</h2>
+  <div class="grid3">
+    <div class="card"><div class="lbl">Ventas</div><b class="pos">$2,575</b></div>
+    <div class="card"><div class="lbl">Egresos</div><b class="neg">$3,106.50</b></div>
+    <div class="card"><div class="lbl">Profit</div><b class="neg">-$531.50</b></div>
+  </div>
+  <div class="card"><b class="lil">Análisis de la IA</b><p style="font-size:13px;margin-top:6px">Este mes los egresos superan las ventas por $531.50. La renta y el proveedor de color son el 85% del gasto: revisa esos dos primero.</p></div>
+  <div class="card row between"><span>Flujo</span><span class="mini">No hay movimientos</span></div>
+  <div class="card row between"><span>Año anterior</span><span class="mini">Todo en $0</span></div>
+  <div class="card row between"><span>Pago de comisiones</span><b>$644 a pagar</b></div>
+</section>
+
+<!-- SISTEMA -->
+<section class="view" id="v-sistema">
+  <h1>Sistema</h1>
+  <div class="tabs" data-tabs="sistema">
+    <button class="tab on" data-pane="ajustes">Ajustes</button>
+    <button class="tab" data-pane="record">Recordatorios</button>
+  </div>
+  <div class="pane on" id="pane-ajustes">
+    <div class="tabs"><button class="tab on">General</button><button class="tab">Perfil</button><button class="tab">Personal</button><button class="tab">Facturación</button><button class="tab">Pago</button></div>
+    <div class="card">
+      <label>Nombre del salón</label><input value="Studio Bella">
+      <label>Correo</label><input value="hola@studiobella.com">
+      <label>Teléfono</label><input value="+1 (809) 555-0142">
+      <label>Dirección</label><input value="Av. Winston Churchill 123, Santo Domingo, RD">
+      <label>Zona horaria</label><select><option>America/New_York</option><option>America/Santo_Domingo</option></select>
+      <label>Moneda</label><select><option>USD</option></select>
+      <label>Impuesto %</label><input type="number" value="7">
+      <label>Idioma</label><select><option>Español</option><option>English</option><option>Português</option></select>
+      <label>Horario</label>
+      <div class="mini" style="line-height:1.9">Lun–Vie 09:00–18:00<br>Sáb 09:00–14:00<br>Dom Cerrado</div>
+      <div style="margin-top:10px"><button class="btn">Guardar</button></div>
+    </div>
+    <div class="card"><b>Facturación</b><div class="mini" style="margin:6px 0">Salón Pro $59/mes · Sin suscripción activa. También aceptamos Zelle / USDT.</div></div>
+    <h2>Pago</h2>
+    <div class="card row between"><div><b>Stripe</b><div class="mini">Cobros con tarjeta</div></div><button class="btn sm">Conectar Stripe</button></div>
+    <div class="card row between"><div><b>Square</b><div class="mini">Terminal y tarjetas</div></div><span class="tag">Próximamente</span></div>
+    <div class="card row between"><div><b>SumUp</b><div class="mini">Terminal</div></div><span class="tag">Próximamente</span></div>
+  </div>
+  <div class="pane" id="pane-record">
+    <div class="card">
+      <div class="row between"><span>Recordatorio 24 h antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <div class="row between" style="margin-top:12px"><span>Recordatorio 2 h antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <div class="row between" style="margin-top:12px"><span>Recordatorio 30 min antes</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <div class="row between" style="margin-top:12px"><span>Confirmación de cita</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <div class="row between" style="margin-top:12px"><span>Agradecimiento post-visita</span><div class="switch" onclick="this.classList.toggle('off')"></div></div>
+      <label style="display:block;margin-top:14px">Canal</label>
+      <select><option>WhatsApp</option><option>SMS</option><option>Correo</option></select>
+      <label>Enviar a</label>
+      <select><option>Cliente y estilista</option><option>Solo cliente</option><option>Solo estilista</option></select>
+    </div>
+  </div>
+</section>
+
+<!-- MANUAL -->
+<section class="view" id="v-manual">
+  <h1>Manual</h1><div class="sub">Lecciones y guía completa · EN / ES / PT</div>
+  <input class="search" placeholder="Buscar en el manual…">
+  <div class="card row"><button class="btn" style="border-radius:50%;width:46px;height:46px;padding:0">&#9654;</button>
+    <div><b>Lección de audio</b><div class="mini">03:33 · 1.0x · Cómo registrar tu primera venta</div></div></div>
+  <div class="tabs"><button class="tab">ventas</button><button class="tab">agenda</button><button class="tab">clientes</button><button class="tab">gastos</button><button class="tab">metas</button></div>
+  <div id="manuallist"></div>
+</section>
+
+<!-- AYUDA -->
+<section class="view" id="v-ayuda">
+  <h1>Ayuda</h1><div class="sub">Preguntas frecuentes</div>
+  <div class="card" id="faqlist" style="padding:4px 14px"></div>
+  <div class="card"><b>Contacto</b><div class="mini" style="line-height:1.9;margin-top:6px">office@easybeautyai.com<br>+1 (561) 664-4119<br>Lun–Vie 9–6 ET</div></div>
+</section>
+</main>
+</div>
+
+<!-- MAS SHEET -->
+<div class="sheet" id="sheet">
+  <div class="sheetbox">
+    <div class="row between"><b style="font-size:17px">Todos los módulos</b><button class="iconbtn" onclick="closeSheet()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div id="modlist" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- ASISTENTE -->
+<div class="overlay" id="ov-asistente">
+  <div class="ovhead"><div class="avatar">EB</div><div style="flex:1"><b>Asistente</b><div class="mini">Easy Beauty AI</div></div>
+    <span class="mini">Voz</span><div class="switch" onclick="this.classList.toggle('off')"></div>
+    <button class="iconbtn" onclick="closeOv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="ovbody">
+    <div class="tabs" data-tabs="asistente">
+      <button class="tab on" data-pane="chat">Chat</button>
+      <button class="tab" data-pane="cmd">Comandos</button>
+    </div>
+    <div class="pane on" id="pane-chat">
+      <div class="bubble">Hola, soy tu asistente de Easy Beauty AI. Pregúntame por tus ventas, agenda, clientes o inventario.</div>
+      <div id="chatlog"></div>
+      <div class="grabar" onclick="fakeRecord(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></div>
+      <div style="text-align:center" class="mini">Grabar — datos de muestra, no escucha de verdad</div>
+    </div>
+    <div class="pane" id="pane-cmd">
+      <div class="card row between"><b>Total de comandos</b><b class="lil">307</b></div>
+      <div id="cmdlist"></div>
+    </div>
+  </div>
+  <div style="padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;background:#150826">
+    <input id="chatin" placeholder="Escribe tu mensaje…" style="margin:0;flex:1">
+    <button class="btn" onclick="sendChat()">Enviar</button>
+  </div>
+</div>
+
+<nav id="bottomnav"></nav>
+
+<script>
+var STAFF=["Valentina Ríos","Camila Duarte","Sofía Herrera","Daniela Paz","Martín Vega"];
+var CATS={pend:"pend",done:"done",purp:"purp"};
+var citas=[
+ {h:9,s:0,t:"María González — Color completo",c:"done"},
+ {h:10,s:1,t:"Ana Rodríguez — Balayage",c:"done"},
+ {h:12,s:2,t:"Carmen López — Corte de dama",c:"done"},
+ {h:15,s:0,t:"Lucía Fernández — Tratamiento",c:"pend"}
+];
+var NAVL={ES:["Inicio","Agenda","Asistente","Venta","Más"],EN:["Home","Agenda","Assistant","Sale","More"],PT:["Início","Agenda","Assistente","Venda","Mais"]};
+var curLang="ES";
+
+function show(id){
+  document.querySelectorAll(".view").forEach(function(v){v.classList.remove("on")});
+  var el=document.getElementById("v-"+id); if(el) el.classList.add("on");
+  document.querySelectorAll(".navb").forEach(function(b){b.classList.toggle("on",b.dataset.view===id)});
+  closeSheet(); window.scrollTo(0,0);
+}
+function closeSheet(){document.getElementById("sheet").classList.remove("on")}
+function openSheet(){document.getElementById("sheet").classList.add("on")}
+function openAsistente(){document.getElementById("ov-asistente").classList.add("on")}
+function closeOv(){document.getElementById("ov-asistente").classList.remove("on")}
+function toggleForm(){var f=document.getElementById("citaform");f.style.display=(f.style.display==="none"||!f.style.display)?"block":"none"}
+function fakeRecord(el){el.style.transform="scale(1.12)";setTimeout(function(){el.style.transform=""},600);
+  addBubble("Comando de voz de muestra: en la app real aquí hablarías y el asistente responde.","bot")}
+
+function buildAgenda(){
+  var t=document.getElementById("agrid"),html="<tr><th>Hora</th>";
+  STAFF.forEach(function(s){html+="<th>"+s+"</th>"});
+  html+="</tr>";
+  for(var h=9;h<=18;h++){
+    html+="<tr><td><b>"+h+":00</b></td>";
+    for(var s=0;s<STAFF.length;s++){
+      var cell="";
+      citas.forEach(function(c){if(c.h===h&&c.s===s)cell='<div class="blk '+c.c+'">'+c.t+"</div>"});
+      html+="<td>"+cell+"</td>";
+    }
+    html+="</tr>";
+  }
+  t.innerHTML=html;
+}
+function saveCita(){
+  var cli=document.getElementById("f-cliente").value||"Cliente nuevo";
+  var srv=document.getElementById("f-servicio").value;
+  var hora=parseInt(document.getElementById("f-hora").value.split(":")[0],10);
+  var emp=document.getElementById("f-emp").value;
+  var est=document.getElementById("f-estado").value;
+  var cls=est==="Realizada"?"done":(est==="Pendiente"?"pend":"purp");
+  if(isNaN(hora)||hora<9||hora>18)hora=10;
+  citas.push({h:hora,s:STAFF.indexOf(emp),t:cli+" — "+srv,c:cls});
+  buildAgenda();
+  var n=parseInt(document.getElementById("stat-citas").textContent,10)+1;
+  document.getElementById("stat-citas").textContent=n;
+  if(est==="Pendiente")document.getElementById("stat-pend").textContent=parseInt(document.getElementById("stat-pend").textContent,10)+1;
+  toggleForm();
+}
+function addBubble(txt,who){
+  var d=document.createElement("div");d.className="bubble"+(who==="me"?" me":"");d.textContent=txt;
+  document.getElementById("chatlog").appendChild(d);
+}
+function sendChat(){
+  var i=document.getElementById("chatin");if(!i.value.trim())return;
+  addBubble(i.value,"me");
+  addBubble("Esto es una copia de prueba con datos de muestra. En la app real respondería con tus números de Studio Bella.","bot");
+  i.value="";
+}
+
+/* Tabs */
+document.querySelectorAll("[data-tabs]").forEach(function(group){
+  if(group.closest(".overlay"))return;
+  group.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click",function(){
+      group.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")});
+      tab.classList.add("on");
+      var pane=tab.dataset.pane;if(!pane)return;
+      var sec=group.closest("section")||document;
+      sec.querySelectorAll(".pane").forEach(function(p){p.classList.remove("on")});
+      var el=document.getElementById("pane-"+pane);if(el)el.classList.add("on");
+    });
+  });
+});
+/* Asistente tabs live in overlay, handle separately */
+document.querySelectorAll("#ov-asistente [data-tabs] .tab").forEach(function(tab){
+  tab.addEventListener("click",function(){
+    document.querySelectorAll("#ov-asistente .pane").forEach(function(p){p.classList.remove("on")});
+    var el=document.getElementById("pane-"+tab.dataset.pane);if(el)el.classList.add("on");
+  });
+});
+/* Language chips */
+document.querySelectorAll(".lang").forEach(function(ch){
+  ch.addEventListener("click",function(){
+    document.querySelectorAll(".lang").forEach(function(x){x.classList.remove("on")});
+    ch.classList.add("on");curLang=ch.dataset.l;buildNav();
+  });
+});
+function icon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'+p+"</svg>"}
+var IC={
+ home:icon('<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>'),
+ cal:icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>'),
+ mic:icon('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/>'),
+ tag:icon('<path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z"/><circle cx="7" cy="7" r="1.5"/>'),
+ dots:icon('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
+ chart:icon('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'),
+ box:icon('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+ book:icon('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>'),
+ users:icon('<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M22 20c0-2.8-1.8-4.6-4.5-5.2"/>'),
+ coin:icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/>'),
+ gear:icon('<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z"/>'),
+ bank:icon('<path d="M3 9 12 4l9 5M4 9v10M20 9v10M8 19v-6M12 19v-6M16 19v-6M2 19h20"/>')
+};
+var MODULES=[
+ ["inicio","Inicio",IC.home],["monitor","Monitor",IC.chart],["ventas","Ventas",IC.coin],
+ ["inventario","Inventario",IC.box],["catalogo","Catálogo",IC.book],["clientes","Clientes",IC.users],
+ ["agenda","Agenda",IC.cal],["egresos","Control de egresos",IC.tag],["financiero","Financiero",IC.bank],
+ ["sistema","Sistema",IC.gear],["manual","Manual",IC.book]
+];
+document.getElementById("modlist").innerHTML=MODULES.map(function(m){
+  return '<button class="mod" onclick="show(\''+m[0]+'\')">'+m[2]+m[1]+"</button>"}).join("");
+
+function buildNav(){
+  var L=NAVL[curLang];
+  document.getElementById("bottomnav").innerHTML=
+   '<button class="navb on" data-view="inicio" onclick="show(\'inicio\')">'+IC.home+"<span>"+L[0]+"</span></button>"+
+   '<button class="navb" data-view="agenda" onclick="show(\'agenda\')">'+IC.cal+"<span>"+L[1]+"</span></button>"+
+   '<div style="display:flex;flex-direction:column;align-items:center;width:62px"><button class="micbtn" onclick="openAsistente()">'+IC.mic+'</button><span style="font-size:10px;color:var(--mut)">'+L[2]+"</span></div>"+
+   '<button class="navb" data-view="ventas" onclick="show(\'ventas\')">'+IC.tag+"<span>"+L[3]+"</span></button>"+
+   '<button class="navb" onclick="openSheet()">'+IC.dots+"<span>"+L[4]+"</span></button>";
+}
+
+/* Data lists */
+var TICKETS=[["F-001","María González","Efectivo","10:15","$650","Cobrado"],["F-002","Ana Rodríguez","Tarjeta","11:40","$500","Cobrado"],["F-003","Carmen López","Efectivo","13:05","$425","Cobrado"],["F-004","Lucía Fernández","Efectivo","15:20","$809.50","Cobrado"],["F-005","Rosa Martínez","Efectivo","16:45","$190.80","Pendiente"]];
+document.getElementById("ticketlist").innerHTML=TICKETS.map(function(t){
+  return '<div class="card row between"><div><b>'+t[0]+" · "+t[1]+'</b><div class="mini">'+t[2]+" · "+t[3]+'</div></div><div style="text-align:right"><b>'+t[4]+'</b><div><span class="tag '+(t[5]==="Cobrado"?"g":"r")+'">'+t[5]+"</span></div></div></div>"}).join("");
+var PRICES=[["Color completo","Color","120 min","$800"],["Balayage","Color","180 min","$650"],["Tinte raíz","Color","90 min","$320"],["Corte de dama","Corte","60 min","$150"],["Corte + blower","Corte","90 min","$210"],["Blower / Secado","Servicios","45 min","$65"],["Tratamiento keratina","Servicios","150 min","$450"],["Shampoo profesional 250 ml","Retail","—","$38"]];
+document.getElementById("pricelist").innerHTML=PRICES.map(function(p){
+  return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+p[1]+" · "+p[2]+'</div></div><b class="lil">'+p[3]+"</b></div>"}).join("");
+var PRODS=[["Tinte profesional 7.0","Color",24,"$18.50"],["Tinte profesional 6.1","Color",18,"$18.50"],["Decolorante en polvo 500g","Color",9,"$42.00"],["Keratina tratamiento 1L","Tratamiento",6,"$120.00"],["Shampoo sin sal 1L","Retail",30,"$22.75"],["Acondicionador 1L","Retail",26,"$21.00"],["Mascarilla capilar 500g","Tratamiento",12,"$35.40"],["Aceite de argán 100ml","Retail",15,"$28.90"],["Guantes nitrilo (caja)","Insumos",4,"$12.30"],["Papel aluminio (rollo)","Insumos",2,"$9.85"]];
+document.getElementById("prodlist").innerHTML=PRODS.map(function(p,i){
+  var low=p[2]<=2;
+  return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+p[1]+" · Costo unitario "+p[3]+'</div></div><div style="text-align:right"><b>'+p[2]+" en stock</b>"+(low?'<div><span class="tag r">Bajo stock</span></div>':"")+"</div></div>"}).join("");
+document.getElementById("servlist").innerHTML=PRICES.slice(0,7).map(function(p){
+  return '<div class="card row between"><div><b>'+p[0]+'</b><div class="mini">'+p[1]+" · "+p[2]+'</div></div><b class="lil">'+p[3]+"</b></div>"}).join("");
+document.getElementById("stafflist").innerHTML=[["Valentina Ríos","Estilista senior"],["Camila Duarte","Colorista"],["Sofía Herrera","Estilista"],["Daniela Paz","Manicurista"],["Martín Vega","Barbero"]].map(function(s){
+  return '<div class="card row"><div class="avatar">'+s[0].split(" ").map(function(w){return w[0]}).join("")+'</div><div><b>'+s[0]+'</b><div class="mini">'+s[1]+" · Activo</div></div></div>"}).join("");
+var CLIENTS=[["María González","+1 (809) 555-0111","nov 2025","$1,700","Color completo",true],["Ana Rodríguez","+1 (809) 555-0122","dic 2026","$500","Balayage",false],["Carmen López","+1 (809) 555-0133","dic 2026","$425","Corte de dama",false],["Lucía Fernández","+1 (809) 555-0144","dic 2026","$809.50","Tratamiento",false],["Rosa Martínez","+1 (809) 555-0155","dic 2026","$190.80","Balayage",false],["Elena Vargas","+1 (809) 555-0166","dic 2026","$210","Corte + blower",false],["Paula Núñez","+1 (809) 555-0177","dic 2026","$320","Tinte raíz",false],["Diana Castro","+1 (809) 555-0188","dic 2026","$65","Blower / Secado",false]];
+document.getElementById("clientlist").innerHTML=CLIENTS.map(function(c){
+  return '<div class="card row"><div class="avatar">'+c[0].split(" ").map(function(w){return w[0]}).join("")+'</div><div style="flex:1"><b>'+c[0]+"</b>"+(c[5]?'<span class="star"> ★</span>':"")+'<div class="mini">'+c[1]+" · desde "+c[2]+'</div><div class="mini">Último servicio: '+c[4]+"</div></div><b>"+c[3]+"</b></div>"}).join("");
+var MANUAL=[["Ventas",8],["Agenda",6],["Clientes",6],["Gastos",7],["Inventario",6],["Metas",3],["Presupuesto",3],["Finanzas",4],["Novedades",1]];
+document.getElementById("manuallist").innerHTML=MANUAL.map(function(m){
+  return '<div class="card row between"><b>'+m[0]+'</b><span class="tag">'+m[1]+" lecciones</span></div>"}).join("");
+var FAQ=[["¿Cómo registro una venta?","Ve a Ventas, Punto de ventas, y toca Registrar pago."],["¿Cómo creo una cita?","En Agenda toca + Nueva cita, completa los datos y guarda."],["¿Cómo cambio mi meta de venta?","En Financiero, Meta de venta, sigue el asistente de 6 pasos."],["¿Puedo cobrar con tarjeta?","Sí, conecta Stripe en Sistema, Pago."],["¿Cómo invito a mi equipo?","En Catálogo, Personal, agrega a cada miembro con su rol."],["¿Cómo veo mis egresos?","En Control de egresos cargas y confirmas cada gasto."],["¿La lista de espera cómo funciona?","En Reservar en línea, los clientes sin cupo entran a la lista de espera."],["¿Cómo activo las reservas en línea?","En Reservar en línea activa el interruptor y guarda tu enlace."],["¿Cómo descargo un reporte?","En Ventas usa Descargar CSV."],["¿Cómo cambio el idioma?","Usa los botones ES / EN / PT arriba, o Sistema, Ajustes."],["¿Cómo recibo recordatorios?","Actívalos en Sistema, Recordatorios, y elige el canal."],["¿Qué hago si un cliente no llega?","Marca la cita como No llegó en Agenda."],["¿Cómo agrego un producto?","En Inventario o Catálogo, Productos."],["¿Cómo pago comisiones?","En Financiero, Pago de comisiones, toca Pagar comisión."],["¿Dónde pido ayuda en persona?","Escríbenos a office@easybeautyai.com o llama al +1 (561) 664-4119, Lun–Vie 9–6 ET."]];
+document.getElementById("faqlist").innerHTML=FAQ.map(function(f){
+  return '<div class="faq" onclick="this.classList.toggle(\'open\')"><b style="font-size:14px">'+f[0]+'</b><div class="a">'+f[1]+"</div></div>"}).join("");
+var CMDS=[["Ventas y dinero",60],["Citas",40],["Clientes",29],["Inventario y catálogo",38],["Equipo y comisiones",31],["Gastos",21],["Metas y presupuesto",10],["General",34],["Crear y cambiar",26],["Abrir pantalla",18]];
+document.getElementById("cmdlist").innerHTML=CMDS.map(function(c){
+  return '<div class="card row between"><b>'+c[0]+'</b><span class="tag">'+c[1]+" comandos</span></div>"}).join("");
+
+buildNav(); buildAgenda();
+</script>
+</body>
+</html>
