@@ -1265,7 +1265,7 @@ ES:{live:"En vivo",off:"Apagado",listening:"Escuchando… habla cuando quieras. 
  greet:"Modo en vivo activado. Te escucho.",
  greetShort:"Te escucho.",
  stopped:"Modo en vivo desactivado.",
- voiceNA:"Este navegador no tiene reconocimiento de voz (prueba Chrome). Sin micrófono seguimos por texto: escribe tu mensaje aquí abajo y todo funciona igual.",
+ voiceNA:"🎙️ En este navegador la voz entra por dos puertas: ① 🌊 Modo Río — conversación en vivo con tu llave. ② El micrófono de tu teclado: toca el campo de texto y usa el mic del teclado del iPhone para dictar.",
  laneFast:"Fast lane · $0",laneAI:"AI lane · exception",
  meter:function(){return "⚡ Fast lane: "+LV.fast+" · $0 &nbsp;|&nbsp; 🤖 AI lane: "+LV.ai+" · ≈ $"+LV.cost.toFixed(3)+" de la sesión"},
  thinking:"Pensando…",
@@ -1297,7 +1297,7 @@ EN:{live:"Live",off:"Off",listening:"Listening… speak whenever you want. Say \
  greet:"Live mode on. I'm listening.",
  greetShort:"I'm listening.",
  stopped:"Live mode off.",
- voiceNA:"This browser has no speech recognition (try Chrome). No mic, no problem: type your message below and everything works the same.",
+ voiceNA:"🎙️ In this browser, voice comes in through two doors: ① 🌊 River Mode — live conversation with your key. ② Your keyboard's microphone: tap the text field and use the iPhone keyboard mic to dictate.",
  laneFast:"Fast lane · $0",laneAI:"AI lane · exception",
  meter:function(){return "⚡ Fast lane: "+LV.fast+" · $0 &nbsp;|&nbsp; 🤖 AI lane: "+LV.ai+" · ≈ $"+LV.cost.toFixed(3)+" this session"},
  thinking:"Thinking…",
@@ -1329,7 +1329,7 @@ PT:{live:"Ao vivo",off:"Desligado",listening:"Ouvindo… fale quando quiser. Dig
  greet:"Modo ao vivo ativado. Estou ouvindo.",
  greetShort:"Estou ouvindo.",
  stopped:"Modo ao vivo desligado.",
- voiceNA:"Este navegador não tem reconhecimento de voz (tente o Chrome). Sem microfone, seguimos por texto: escreva sua mensagem abaixo e tudo funciona igual.",
+ voiceNA:"🎙️ Neste navegador, a voz entra por duas portas: ① 🌊 Modo Rio — conversa ao vivo com a sua chave. ② O microfone do seu teclado: toque no campo de texto e use o mic do teclado do iPhone para ditar.",
  laneFast:"Fast lane · $0",laneAI:"AI lane · exception",
  meter:function(){return "⚡ Fast lane: "+LV.fast+" · $0 &nbsp;|&nbsp; 🤖 AI lane: "+LV.ai+" · ≈ $"+LV.cost.toFixed(3)+" na sessão"},
  thinking:"Pensando…",
@@ -1515,8 +1515,7 @@ function liveToggle(){LV.on?liveStop(true):liveStart()}
 function liveStart(){
   dictAbort();
   if(!LV_SR){
-    if(!LV.notedVoiceNA){botSay(LVS().voiceNA,"ai",false);LV.notedVoiceNA=true}
-    var inp=document.getElementById("chatin");if(inp)inp.focus();
+    v9DoorsBubble(false);
     return;
   }
   LV.on=true;lvMeter();
@@ -1536,7 +1535,7 @@ function liveStop(announce){
 function lvStartRec(){
   if(!LV_SR||!LV.on)return;
   var r=null;
-  try{r=new LV_SR()}catch(e){liveStop(false);botSay(LVS().voiceNA,"ai",false);return}
+  try{r=new LV_SR()}catch(e){liveStop(false);v9DoorsBubble(true);return}
   LV.rec=r;
   r.continuous=true;r.interimResults=true;
   r.lang=LV_LANGMAP[curLang]||"es-ES";
@@ -1597,8 +1596,7 @@ function hideDictHint(){
 }
 function dictStart(){
   if(!LV_SR){
-    if(!LV.notedVoiceNA){botSay(LVS().voiceNA,"ai",false);LV.notedVoiceNA=true}
-    var inp0=document.getElementById("chatin");if(inp0)inp0.focus();
+    v9DoorsBubble(false);
     return;
   }
   hideDictHint();
@@ -1606,7 +1604,7 @@ function dictStart(){
   DCT.base=inp?inp.value.replace(/\s+$/,""):"";
   DCT.final="";
   var r=null;
-  try{r=new LV_SR()}catch(e){botSay(LVS().voiceNA,"ai",false);return}
+  try{r=new LV_SR()}catch(e){v9DoorsBubble(true);return}
   DCT.rec=r;DCT.on=true;
   r.continuous=true;r.interimResults=true;
   r.lang=LV_LANGMAP[curLang]||"es-ES";
@@ -3022,31 +3020,43 @@ function v6PickVoice(lang){
   for(var i=0;i<pref.length;i++){for(var j=0;j<cands.length;j++){if(cands[j].name.toLowerCase().indexOf(pref[i])>=0)return cands[j]}}
   return cands[0]||null;
 }
-function v6SpeakTTS(text,lang){
-  if(!("speechSynthesis" in window)||!text)return;
-  var clean=(text||"").replace(/[#*•·]/g," ").replace(/\s+/g," ").trim();if(!clean)return;
+function v6SpeakTTS(text,lang,onfail){
+  /* v9: failure is reported via onfail — never silent. onfail fires when
+     speechSynthesis is missing, speak() throws, the utterance errors, or no
+     start is heard within 2s (webviews that expose the API but never speak). */
+  if(!("speechSynthesis" in window)||!text){if(onfail)onfail();return}
+  var clean=(text||"").replace(/[#*•·]/g," ").replace(/\s+/g," ").trim();if(!clean){if(onfail)onfail();return}
   try{
     var u=new SpeechSynthesisUtterance(clean);
     u.lang=lang==="EN"?"en-US":lang==="PT"?"pt-BR":"es-ES";
     var v=v6PickVoice(lang||"ES");if(v)u.voice=v;
     u.rate=0.98;u.pitch=1.0;
-    u.onstart=function(){LV.speaking=true};u.onend=function(){LV.speaking=false};u.onerror=function(){LV.speaking=false};
+    var started=false,failed=false;
+    function fail(){if(failed)return;failed=true;LV.speaking=false;if(onfail)onfail()}
+    u.onstart=function(){started=true;LV.speaking=true};
+    u.onend=function(){LV.speaking=false};
+    u.onerror=function(){fail()};
     window.speechSynthesis.speak(u);
-  }catch(e){LV.speaking=false}
+    if(onfail)setTimeout(function(){if(!started)fail()},2000);
+  }catch(e){LV.speaking=false;if(onfail)onfail()}
 }
-function v6Speak(r){
+function v6Speak(r,btn,bub){
+  /* v9 Escuchar chain: (1) recorded MP3 -> (2) TTS best voice -> (3) visible
+     "voice not available here" UI on the button/bubble. No silent failures. */
   if(!r)return;
   v6StopAudio();
   if("speechSynthesis" in window){try{window.speechSynthesis.cancel()}catch(e){}}
   LV.speaking=false;
+  var fail=function(){if(typeof v9VoiceFailUI==="function")v9VoiceFailUI(btn,bub)};
   if(r.audio&&(r.lang||"ES")==="ES"){
     var a=v6AudioEl(),fell=false;
-    a.onerror=function(){if(!fell){fell=true;v6SpeakTTS(r.text,r.lang)}};
+    var toTTS=function(){if(!fell){fell=true;v6SpeakTTS(r.text,r.lang,fail)}};
+    a.onerror=toTTS;
     a.src="audio/"+r.audio+".mp3";
-    try{var p=a.play();if(p&&p.catch)p.catch(function(){if(!fell){fell=true;v6SpeakTTS(r.text,r.lang)}})}catch(e){v6SpeakTTS(r.text,r.lang)}
+    try{var p=a.play();if(p&&p.catch)p.catch(toTTS)}catch(e){toTTS()}
     return;
   }
-  v6SpeakTTS(r.text,r.lang);
+  v6SpeakTTS(r.text,r.lang,fail);
 }
 function v6OpenScreen(key){
   var map={agenda:["agenda","agenda"],clientes:["clientes","clientes"],monitor:["monitor","monitor"],ventas:["ventas","ventas"],cobranza:["cobranza","ventas"],precios:["precios","ventas"],inventario:["inventario","inventario"],"cat-servicios":["cat-servicios","catalogo"],"cat-productos":["cat-productos","catalogo"],recetas:["recetas","catalogo"],personal:["personal","catalogo"],"comisiones-cat":["comisiones-cat","catalogo"],tienda:["tienda","catalogo"],resenas:["resenas","clientes"],"eg-carga":["eg-carga","egresos"],"eg-monitor":["eg-monitor","egresos"],"fin-meta":["fin-meta","financiero"],"fin-pre":["fin-pre","financiero"],"fin-real":["fin-real","financiero"],"fin-ana":["fin-ana","financiero"],"fin-flu":["fin-flu","financiero"],"fin-ly":["fin-ly","financiero"],"fin-com":["fin-com","financiero"],"sis-ajustes":["sis-ajustes","sistema"],recordatorios:["recordatorios","sistema"],reservar:["reservar","reservar"],manual:["manual","manual"],inicio:["inicio","inicio"],ayuda:["ayuda","ayuda"]};
@@ -3069,7 +3079,8 @@ function v6Say(r){
   }
   d.innerHTML=lvBadge(r.lane||"fast")+'<button class="v6hear" title="Escuchar" aria-label="Escuchar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.6 5.4a9 9 0 0 1 0 13.2"/></svg></button><span class="lvtxt"></span>'+strip;
   d.querySelector(".lvtxt").textContent=r.text;
-  d.querySelector(".v6hear").addEventListener("click",function(){v6Speak(r)});
+  var v6hb=d.querySelector(".v6hear");
+  v6hb.addEventListener("click",function(){v6Speak(r,v6hb,d)});
   var lk=d.querySelector(".v6slink");
   if(lk)lk.addEventListener("click",function(){v6OpenScreen(lk.getAttribute("data-open"))});
   log.appendChild(d);
@@ -3083,7 +3094,7 @@ function v6Say(r){
     log.appendChild(fc);
   }
   lvScroll();
-  if(LV.on)v6Speak(r);
+  if(LV.on)v6Speak(r,v6hb,d);
 }
 function v6Route(text){
   v6StopAudio();
@@ -3586,7 +3597,8 @@ function riverRenderPanel(){
       ?'<button class="rv-btn stop" id="rv-stop" type="button">⏹ Terminar río</button>'
       :'<button class="rv-btn" id="rv-start" type="button">▶ Iniciar río</button>')
     +'<div>Sesiones de río hoy: <span class="rv-count">'+n+"/"+RIVER_FREE_PER_DAY+' (gratis)</span></div>'
-    +'<div class="rv-small">Con la llave gratis: ~20 conversaciones al día. Los comandos de siempre son ilimitados.</div>'
+    +'<div class="rv-small">Son 20 CONVERSACIONES al día, no mensajes: cada conversación dura hasta ~15 minutos de charla.</div>'
+    +'<div class="rv-small">¿Quieres río sin límite? Activa la facturación en tu llave de Google: ~$0.012 por minuto (30 min/día ≈ $11/mes). Los comandos de siempre siguen gratis e ilimitados.</div>'
     +'<button class="rv-btn ghost" id="rv-delkey" type="button">Borrar llave</button>';
   var st=document.getElementById("rv-start");
   if(st)st.addEventListener("click",riverStart);
@@ -3680,7 +3692,10 @@ function riverRenderPreset(r){
   if(r.kind==="write"){v6ProposeWrite(r);return}
   if(r.intent&&r.kind==="answer"&&typeof V6!=="undefined")V6.lastIntent=r.intent;
   v6Say(r);LV.fast++;lvMeter();
-  if(r.audio)v6Speak(r); /* recorded MP3 for the known answers; v6Speak falls back to TTS on error */
+  if(r.audio){ /* recorded MP3 for the known answers; v9 chain: MP3 -> TTS -> visible fail UI */
+    var rbb=document.querySelectorAll("#chatlog .v6bub"),rlb=rbb[rbb.length-1];
+    v6Speak(r,rlb?rlb.querySelector(".v6hear"):null,rlb||null);
+  }
 }
 function riverOnUserFinal(text){
   addBubble(text,"me");
@@ -3702,8 +3717,7 @@ function riverOnMsg(msg){
   if(msg.setupComplete){
     RV.setupDone=true;RV.live=true;RV.lastSpeech=Date.now();RV.userTx="";RV.botTx="";RV.botSpan=null;
     riverCountBump();
-    var AC2=window.AudioContext||window.webkitAudioContext;
-    try{RV.acOut=new AC2()}catch(e){}
+    if(!RV.acOut){var AC2=window.AudioContext||window.webkitAudioContext;try{RV.acOut=new AC2()}catch(e){}}
     riverStartCapture();
     RV.watchT=setInterval(riverWatch,1000);
     RV.hardT=setTimeout(function(){riverStop("hard")},RIVER_HARD_MS);
@@ -3764,15 +3778,52 @@ function riverStop(reason){
   if(reason==="silence")riverNotice("Cerré el río: pasó un minuto sin que hablaras. Así el micrófono no se queda abierto.");
   else if(reason==="hard")riverNotice("Cerré el río: llegó al límite de la sesión (14 minutos). Puedes abrirlo otra vez cuando quieras.");
 }
+function riverShowUnlock(){
+  /* v9 iOS: the playback AudioContext is still suspended after the tap —
+     offer one explicit unlock tap instead of a silent, soundless river. */
+  var pl=riverPanelEl();if(!pl||document.getElementById("rv-unlock"))return;
+  var b=document.createElement("button");
+  b.className="rv-btn";b.id="rv-unlock";b.type="button";b.textContent="🔊 Toca para activar el sonido";
+  b.addEventListener("click",function(){
+    function done(){
+      if(RV.acOut&&RV.acOut.state==="suspended")return; /* still locked: keep the button for another tap */
+      b.remove();
+      var k=riverGetKey();if(k)riverConnect(k);
+    }
+    if(RV.acOut&&RV.acOut.resume){var pr=null;try{pr=RV.acOut.resume()}catch(e){} if(pr&&pr.then)pr.then(done);else done()}
+    else done();
+  });
+  pl.appendChild(b);
+}
 function riverStart(){
   var key=riverGetKey();
   if(!key){riverRenderPanel();return}
   if(RV.live)return;
   if(typeof LV!=="undefined"&&LV.on&&typeof liveStop==="function")liveStop(false);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    riverLine("Este navegador no permite usar el micrófono para el río.");
+    riverLine((typeof VOICE_ENV!=="undefined"&&(VOICE_ENV.ios||VOICE_ENV.webview))
+      ?"Este navegador no permite usar el micrófono para el río. Abre el enlace en Safari para hablar en vivo."
+      :"Este navegador no permite usar el micrófono para el río.");
     return;
   }
+  /* v9 iOS: create + resume the playback AudioContext INSIDE this tap,
+     before connecting, so the river never starts muted. */
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(AC&&!RV.acOut){try{RV.acOut=new AC()}catch(e){}}
+  if(RV.acOut&&RV.acOut.state==="suspended"){
+    var rp=null;try{rp=RV.acOut.resume()}catch(e){}
+    if(rp&&rp.then){
+      rp.then(function(){
+        if(RV.acOut&&RV.acOut.state==="suspended"){riverShowUnlock();return}
+        riverConnect(key);
+      });
+      return;
+    }
+    if(RV.acOut.state==="suspended"){riverShowUnlock();return}
+  }
+  riverConnect(key);
+}
+function riverConnect(key){
   RV.userClosed=false;RV.setupDone=false;RV.startedAt=Date.now();
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     RV.stream=stream;
@@ -3808,8 +3859,18 @@ function riverStart(){
         riverLine("El río no pudo conectar. Revisa tu llave de Google e inténtalo de nuevo. Si el problema sigue, el nombre del modelo («"+RIVER_MODEL+"») podría necesitar actualizarse.");
       }
     };
-  }).catch(function(){
-    riverLine("No se pudo usar el micrófono. Revisa el permiso del micrófono en el navegador.");
+  }).catch(function(err){
+    /* v9: one plain line per real cause — never a generic dead end. */
+    var nm=err&&err.name?err.name:"";
+    if(nm==="NotAllowedError"||nm==="SecurityError"){
+      riverLine("El micrófono está bloqueado. Permite el micrófono para este sitio en los ajustes del navegador e inténtalo de nuevo.");
+    }else if(nm==="NotFoundError"||nm==="OverconstrainedError"||nm==="NotReadableError"){
+      riverLine("No encontré un micrófono disponible en este dispositivo.");
+    }else if(typeof VOICE_ENV!=="undefined"&&(VOICE_ENV.ios||VOICE_ENV.webview)){
+      riverLine("Este navegador no permite usar el micrófono para el río. Abre el enlace en Safari para hablar en vivo.");
+    }else{
+      riverLine("No se pudo usar el micrófono. Revisa el permiso del micrófono en el navegador.");
+    }
   });
 }
 
@@ -3827,6 +3888,142 @@ function riverStart(){
     p.id="riverpanel";p.style.display="none";
     bar.appendChild(p);
     riverRenderPanel();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
+<style>
+/* ===== clone-v9 "voice everywhere": banner, fail line, doors button ===== */
+.v9banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border:1px solid #f2d492;color:#6b4e00;font-size:12.5px;line-height:1.45;border-radius:10px;padding:8px 10px;margin:0 0 8px}
+.v9banner .v9b-tx{flex:1;min-width:180px}
+.v9copybtn{background:#fff;border:1px solid #d9b64a;color:#6b4e00;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.v9xbtn{background:transparent;border:1px solid #d9c48a;color:#6b4e00;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+.v9novoice{margin-top:8px;font-size:12px;line-height:1.45;color:#6b4e00;background:#fff7e6;border:1px solid #f2d492;border-radius:8px;padding:6px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.v9novoice span{flex:1;min-width:160px}
+.v9doorbtn{display:block;margin-top:8px;background:#0e7490;color:#fff;border:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.v6hear.v9mute{width:auto;height:auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;color:#8a5a00;background:#fff7e6;border-color:#f2d492}
+</style>
+<script>
+/* ===== clone-v9 "VOICE EVERYWHERE" — webview-proof voice.
+   Rodrigo's iPhone test (in-app webview) proved: Web Speech recognition and
+   speechSynthesis may simply not exist inside another app's browser, and the
+   old try-another-browser dead end was wrong on iOS (Chrome iOS is WebKit too).
+   v9 rules: detect the environment, always try the real API, react to the
+   real failure, and always leave the user a working door (River, keyboard
+   dictation, or open-in-Safari). No silent failures anywhere. */
+
+/*__V9CORE_START__*/
+/* pure environment detection (Node-testable: pass fake nav/win) */
+function v9DetectEnv(nav,win){
+  nav=nav||{};win=win||{};
+  var ua=nav.userAgent||"";
+  var sr=!!(win.SpeechRecognition||win.webkitSpeechRecognition);
+  var synth=("speechSynthesis" in win);
+  var gum=!!(nav.mediaDevices&&nav.mediaDevices.getUserMedia);
+  var ios=/iPhone|iPad|iPod/i.test(ua);
+  var webview=/FBAN|FBAV|Instagram|; wv\)/i.test(ua)||(ios&&!/Safari\//i.test(ua));
+  return {sr:sr,synth:synth,gum:gum,ios:ios,webview:webview};
+}
+/*__V9CORE_END__*/
+
+var VOICE_ENV={sr:false,synth:false,gum:false,ios:false,webview:false};
+try{VOICE_ENV=v9DetectEnv(navigator,window)}catch(e){}
+
+var V9_PAGE_URL="https://rodkeratin.github.io/ebai-app/";
+function v9CopyFallback(url){
+  try{
+    var ta=document.createElement("textarea");
+    ta.value=url;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy")}catch(e){}
+    document.body.removeChild(ta);
+  }catch(e){}
+}
+function v9CopyLink(btn){
+  function done(){
+    if(!btn)return;
+    var t=btn.getAttribute("data-v9t")||btn.textContent;
+    btn.setAttribute("data-v9t",t);btn.textContent="✓ Copiado";
+    setTimeout(function(){btn.textContent=t},1800);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(V9_PAGE_URL).then(done).catch(function(){v9CopyFallback(V9_PAGE_URL);done()});
+  }else{v9CopyFallback(V9_PAGE_URL);done()}
+}
+
+/* ---- mic with no SpeechRecognition: ONE bubble, two working doors ---- */
+function v9DoorsBubble(force){
+  if(LV.notedVoiceNA&&!force)return;
+  LV.notedVoiceNA=true;
+  var d=botSay(LVS().voiceNA,"ai",false);
+  if(d&&typeof riverGetKey==="function"&&riverGetKey()){
+    var b=document.createElement("button");
+    b.type="button";b.className="v9doorbtn";b.textContent="🌊 Abrir Modo Río";
+    b.addEventListener("click",function(){
+      var p=document.getElementById("riverpanel");
+      if(p&&p.style.display==="none"&&typeof riverTogglePanel==="function")riverTogglePanel();
+      if(p&&p.scrollIntoView){try{p.scrollIntoView({block:"nearest"})}catch(e){}}
+    });
+    d.appendChild(b);
+  }
+  var inp=document.getElementById("chatin");if(inp)inp.focus();
+}
+
+/* ---- Escuchar total failure: visible, never silent (chain step 3) ---- */
+function v9VoiceFailUI(btn,bub){
+  if(btn){
+    if(btn.getAttribute("data-v9orig")==null)btn.setAttribute("data-v9orig",btn.innerHTML);
+    btn.classList.add("v9mute");
+    btn.textContent="🔇 Voz no disponible aquí";
+    setTimeout(function(){
+      var o=btn.getAttribute("data-v9orig");
+      if(o!=null)btn.innerHTML=o;
+      btn.classList.remove("v9mute");
+    },2600);
+  }
+  if(bub&&!bub.querySelector(".v9novoice")){
+    var line=document.createElement("div");line.className="v9novoice";
+    var tx=document.createElement("span");
+    tx.textContent="La voz no suena dentro de esta app. Abre el enlace en Safari para escuchar.";
+    line.appendChild(tx);
+    var cb=document.createElement("button");
+    cb.type="button";cb.className="v9copybtn";cb.textContent="Copiar enlace";
+    cb.addEventListener("click",function(){v9CopyLink(cb)});
+    line.appendChild(cb);
+    bub.appendChild(line);
+    if(typeof lvScroll==="function")lvScroll();
+  }
+}
+
+/* ---- open-in-Safari banner: only when BOTH recognition and synthesis are
+   missing (the in-app webview case). Once per session, dismissible. ---- */
+(function(){
+  function init(){
+    try{
+      if(VOICE_ENV.sr||VOICE_ENV.synth)return;
+      var off=false;
+      try{off=!!sessionStorage.getItem("v9_safari_banner")}catch(e){}
+      if(off)return;
+      var pane=document.getElementById("pane-chat");
+      if(!pane||document.getElementById("v9banner"))return;
+      var b=document.createElement("div");
+      b.id="v9banner";b.className="v9banner";
+      var tx=document.createElement("span");tx.className="v9b-tx";
+      tx.textContent="📱 Estás dentro de una app: la voz completa vive en Safari. Abre este enlace en Safari →";
+      b.appendChild(tx);
+      var cb=document.createElement("button");
+      cb.type="button";cb.className="v9copybtn";cb.textContent="Copiar enlace";
+      cb.addEventListener("click",function(){v9CopyLink(cb)});
+      b.appendChild(cb);
+      var xb=document.createElement("button");
+      xb.type="button";xb.className="v9xbtn";xb.textContent="Cerrar";
+      xb.addEventListener("click",function(){
+        try{sessionStorage.setItem("v9_safari_banner","1")}catch(e){}
+        if(b.parentNode)b.parentNode.removeChild(b);
+      });
+      b.appendChild(xb);
+      pane.insertBefore(b,pane.firstChild);
+    }catch(e){}
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
