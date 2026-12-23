@@ -4408,13 +4408,13 @@ function metaAILane(text,ex){
   var key=metaGetKey();
   if(!key){
     var d0=metaBotBubble("Muse · IA");
-    metaSetBubble(d0,null,"Falta tu llave de Meta. Estás en la Puerta B: pega tu llave en el panel de la Puerta B y el cerebro de Meta responde. Sin llave, esta puerta no llama a nadie.");
+    metaSetBubble(d0,null,"Falta tu llave de Meta. Estás en Muse Meta: pega tu llave en el panel de Muse Meta y el cerebro de Meta responde. Sin llave, Muse Meta no llama a nadie.");
     return;
   }
   var cap=metaCapRead(),spend=metaSpendRead(),st=metaSpendState(spend,cap);
   if(st.stop){
     var d1=metaBotBubble("Muse · IA");
-    metaSetBubble(d1,null,"Puerta B en pausa: el gasto observado llegó a tu tope de $"+cap.toFixed(2)+" este mes. Los comandos de siempre y la Puerta A siguen funcionando.");
+    metaSetBubble(d1,null,"Muse Meta en pausa: el gasto observado llegó a tu tope de $"+cap.toFixed(2)+" este mes. Los comandos de siempre y Free siguen funcionando.");
     metaRenderPanel();
     return;
   }
@@ -4429,7 +4429,7 @@ function metaAILane(text,ex){
     }
     metaRenderPanel();
   },function(){
-    metaSetBubble(d,"Muse · IA","La puerta B no respondió — revisa tu llave.");
+    metaSetBubble(d,"Muse · IA","Muse Meta no respondió — revisa tu llave.");
     metaRenderPanel();
   });
 }
@@ -4577,7 +4577,7 @@ function mrStart(){
   if(!key){metaRenderPanel();return}
   if(MR.live)return;
   var st=metaSpendState(metaSpendRead(),metaCapRead());
-  if(st.stop){mrLine("Puerta B en pausa: el gasto observado llegó a tu tope de este mes. Los comandos y la Puerta A siguen funcionando.");return}
+  if(st.stop){mrLine("Muse Meta en pausa: el gasto observado llegó a tu tope de este mes. Los comandos y Free siguen funcionando.");return}
   if(typeof LV!=="undefined"&&LV.on&&typeof liveStop==="function")liveStop(false);
   if(typeof RV!=="undefined"&&RV.live&&typeof riverStop==="function")riverStop("user");
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
@@ -4590,7 +4590,7 @@ function mrStart(){
   if(AC&&!MR.acOut){try{MR.acOut=new AC()}catch(e){}}
   function go(){
     if(MR.acOut&&MR.acOut.state==="suspended"){
-      mrLine("🔊 Toca «Iniciar Río Muse» otra vez para activar el sonido.");
+      mrLine("🔊 Toca «🌊 Río Muse» otra vez para activar el sonido.");
       return;
     }
     mrConnect(key);
@@ -4621,7 +4621,7 @@ function mrConnect(key){
       mrCleanup();metaRenderPanel();
       if(userClosed)return;
       if(!wasReady)mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
-      else mrLine("El río Muse se cerró. Puedes seguir con los comandos de siempre, o tocar «Iniciar Río Muse» para volver a abrirlo.");
+      else mrLine("El río Muse se cerró. Puedes seguir con los comandos de siempre, o tocar «🌊 Río Muse» para volver a abrirlo.");
     };
   }).catch(function(err){
     var nm=err&&err.name?err.name:"";
@@ -4641,47 +4641,12 @@ function mrConnect(key){
 var META_PRIVACY_LINE="Usa siempre el nivel Standard de Meta (sin entrenamiento). Nunca actives el nivel Contributor/descuento: ese sí entrena con tus datos.";
 var META_POSTPAID_LINE="Meta cobra postpago: si un salón gasta $1, la compañía paga $1. Lo no gastado nunca se cobró — queda como margen. La allowance se renueva cada ciclo, sin acumulación.";
 function metaPanelEl(){return document.getElementById("doorbpanel")}
-function metaRenderPanel(){
-  var p=metaPanelEl();if(!p)return;
-  var key=metaGetKey();
-  if(!key){
-    p.innerHTML='<div class="db-t">🚪 Puerta B · Muse (Meta) — falta tu llave</div>'
-      +'<div>Falta tu llave de Meta. Consíguela en el panel de desarrolladores de Meta y pégala aquí (1 minuto). Se guarda solo en este navegador y solo se envía a Meta.</div>'
-      +'<input id="db-key" type="password" placeholder="Pega aquí tu llave de Meta" autocomplete="off">'
-      +'<button class="db-btn" id="db-savekey" type="button">Guardar llave</button>'
-      +'<div class="db-small">Sin llave, la Puerta B no llama a nadie: los comandos responden igual que en la Puerta A y las preguntas abiertas te avisan que falta la llave.</div>'
-      +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
-      +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
-    var sv=document.getElementById("db-savekey");
-    if(sv)sv.addEventListener("click",function(){
-      var inp=document.getElementById("db-key"),v=inp?inp.value.trim():"";
-      if(!v)return;
-      metaSaveKey(v);metaRenderPanel();
-    });
-    return;
-  }
-  var cap=metaCapRead(),spend=metaSpendRead(),st=metaSpendState(spend,cap);
-  var pct=Math.min(100,st.pct);
-  p.innerHTML='<div class="db-t">🚪 Puerta B · Muse (Meta) — tu llave está guardada</div>'
-    +(MR.live
-      ?'<button class="db-btn stop" id="db-riverstop" type="button">⏹ Terminar Río Muse</button>'
-      :'<button class="db-btn" id="db-riverstart" type="button">🎙️ Iniciar Río Muse</button>')
-    +'<div>Gasto observado este mes: <b>$'+spend.toFixed(2)+'</b> de tu tope <b>$'+cap.toFixed(2)+'</b> ('+st.pct.toFixed(0)+'%)</div>'
-    +'<div class="db-bar'+(st.warn?" warn":"")+'"><i style="width:'+pct+'%"></i></div>'
-    +(st.stop?'<div class="db-warn">⛔ Tope alcanzado: la parte pagada de la Puerta B está en pausa. Los comandos y la Puerta A siguen funcionando.</div>'
-      :st.warn?'<div class="db-warn">⚠️ Ya vas en el '+st.pct.toFixed(0)+'% de tu tope mensual de la Puerta B.</div>':"")
-    +(st.alert&&!st.stop?'<div class="db-alert">🔔 Alerta interna: $3 — el gasto observado de este ciclo llegó a $'+spend.toFixed(2)+'. Es un aviso interno: la puerta sigue abierta.</div>':"")
-    +'<div class="db-caprow"><span>Plan del salón:</span><select id="db-plan">'
+function metaPlanRowHTML(){
+  return '<div class="db-caprow"><span>Plan del salón:</span><select id="db-plan">'
     +META_PLANS.map(function(t){return '<option value="'+t.plan+'">Plan $'+t.plan+'/mes → allowance $'+t.cap+'/mes</option>'}).join("")
-    +'</select></div>'
-    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los minutos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río $0.02/min.</div>'
-    +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
-    +'<button class="db-btn ghost" id="db-delkey" type="button">Borrar llave</button>'
-    +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
-  var rs=document.getElementById("db-riverstart");
-  if(rs)rs.addEventListener("click",mrStart);
-  var rp=document.getElementById("db-riverstop");
-  if(rp)rp.addEventListener("click",function(){mrStop("user")});
+    +'</select></div>';
+}
+function metaWirePlan(){
   var sel=document.getElementById("db-plan");
   if(sel){
     sel.value=String(metaPlanRead());
@@ -4691,6 +4656,49 @@ function metaRenderPanel(){
       metaRenderPanel();
     });
   }
+}
+function metaRenderPanel(){
+  var p=metaPanelEl();if(!p)return;
+  var key=metaGetKey();
+  if(!key){
+    p.innerHTML='<div class="db-t">🚪 Muse Meta — falta tu llave</div>'
+      +'<div>Falta tu llave de Meta. Consíguela en el panel de desarrolladores de Meta y pégala aquí (1 minuto). Se guarda solo en este navegador y solo se envía a Meta.</div>'
+      +'<input id="db-key" type="password" placeholder="Pega aquí tu llave de Meta" autocomplete="off">'
+      +'<button class="db-btn" id="db-savekey" type="button">Guardar llave</button>'
+      +'<div class="db-small">Sin llave, Muse Meta no llama a nadie: los comandos responden igual que en Free y las preguntas abiertas te avisan que falta la llave.</div>'
+      +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
+      +metaPlanRowHTML()
+      +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
+    var sv=document.getElementById("db-savekey");
+    if(sv)sv.addEventListener("click",function(){
+      var inp=document.getElementById("db-key"),v=inp?inp.value.trim():"";
+      if(!v)return;
+      metaSaveKey(v);metaRenderPanel();
+    });
+    metaWirePlan();
+    return;
+  }
+  var cap=metaCapRead(),spend=metaSpendRead(),st=metaSpendState(spend,cap);
+  var pct=Math.min(100,st.pct);
+  p.innerHTML='<div class="db-t">🚪 Muse Meta — tu llave está guardada</div>'
+    +(MR.live
+      ?'<button class="db-btn stop" id="db-riverstop" type="button">⏹ Terminar Río Muse</button>'
+      :'<button class="db-btn" id="db-riverstart" type="button">🌊 Río Muse</button>')
+    +'<div>Gasto observado este mes: <b>$'+spend.toFixed(2)+'</b> de tu tope <b>$'+cap.toFixed(2)+'</b> ('+st.pct.toFixed(0)+'%)</div>'
+    +'<div class="db-bar'+(st.warn?" warn":"")+'"><i style="width:'+pct+'%"></i></div>'
+    +(st.stop?'<div class="db-warn">⛔ Tope alcanzado: la parte pagada de Muse Meta está en pausa. Los comandos y Free siguen funcionando.</div>'
+      :st.warn?'<div class="db-warn">⚠️ Ya vas en el '+st.pct.toFixed(0)+'% de tu tope mensual de Muse Meta.</div>':"")
+    +(st.alert&&!st.stop?'<div class="db-alert">🔔 Alerta interna: $3 — el gasto observado de este ciclo llegó a $'+spend.toFixed(2)+'. Es un aviso interno: Muse Meta sigue funcionando.</div>':"")
+    +metaPlanRowHTML()
+    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los minutos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río $0.02/min.</div>'
+    +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
+    +'<button class="db-btn ghost" id="db-delkey" type="button">Borrar llave</button>'
+    +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
+  var rs=document.getElementById("db-riverstart");
+  if(rs)rs.addEventListener("click",mrStart);
+  var rp=document.getElementById("db-riverstop");
+  if(rp)rp.addEventListener("click",function(){mrStop("user")});
+  metaWirePlan();
   var dk=document.getElementById("db-delkey");
   if(dk)dk.addEventListener("click",function(){
     if(MR.live||MR.ws)mrStop("user");
@@ -4836,9 +4844,9 @@ function scClose(){
     if(!bar||document.getElementById("doorbar"))return;
     var db=document.createElement("div");
     db.id="doorbar";
-    db.innerHTML='<div class="doorseg" role="group" aria-label="Puertas">'
-      +'<button type="button" id="doorA">Puerta A · Hoy</button>'
-      +'<button type="button" id="doorB">Puerta B · Muse</button></div>'
+    db.innerHTML='<div class="doorseg" role="group" aria-label="Free o Muse Meta">'
+      +'<button type="button" id="doorA">Free</button>'
+      +'<button type="button" id="doorB">Muse Meta</button></div>'
       +'<button type="button" id="scopenbtn">📊 Comparar puertas</button>';
     bar.appendChild(db);
     var dp=document.createElement("div");
@@ -4851,7 +4859,7 @@ function scClose(){
     ov.id="scoverlay";ov.className="sc-overlay";
     ov.innerHTML='<div class="sc-sheet"><h3>📊 Comparar puertas</h3>'
       +'<div class="sc-sub">Los mismos 10 comandos en las dos puertas. Fuente, tiempo real de respuesta y costo observado — las celdas sin medir muestran «—». Nada aquí es inventado: cada número nace de una pregunta real que hiciste en esa puerta.</div>'
-      +'<div class="scwrap"><table class="sctab"><thead><tr><th>Comando</th><th>A · Fuente</th><th>A · Tiempo</th><th>A · Costo</th><th>B · Fuente</th><th>B · Tiempo</th><th>B · Costo</th></tr></thead><tbody id="scbody"></tbody><tbody id="scriver"></tbody></table></div>'
+      +'<div class="scwrap"><table class="sctab"><thead><tr><th>Comando</th><th>Free · Fuente</th><th>Free · Tiempo</th><th>Free · Costo</th><th>Muse Meta · Fuente</th><th>Muse Meta · Tiempo</th><th>Muse Meta · Costo</th></tr></thead><tbody id="scbody"></tbody><tbody id="scriver"></tbody></table></div>'
       +'<div class="sc-judge">El juez final: tus oídos, Rodrigo.</div>'
       +'<div style="margin-top:12px"><button type="button" class="sc-close" id="scclose">Cerrar</button><button type="button" class="sc-clear" id="scclear">Borrar resultados</button></div></div>';
     document.body.appendChild(ov);
