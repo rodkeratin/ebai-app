@@ -3435,5 +3435,401 @@ function v7CovUpdate(){
 })();
 
 </script>
+<style>
+.lv-badge.river{background:#cffafe;color:#155e75}
+#riverbtn{background:#ecfeff;border:1px solid #a5f3fc;color:#155e75;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;cursor:pointer}
+#riverbtn.on{background:#0e7490;color:#fff;border-color:#0e7490}
+#riverpanel{flex-basis:100%;background:#f0fdff;border:1px solid #a5f3fc;border-radius:10px;padding:10px 12px;font-size:13px;color:#164e63;line-height:1.5}
+#riverpanel .rv-t{font-weight:800;margin-bottom:4px}
+#riverpanel input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #a5f3fc;border-radius:8px;font-size:13px;margin:6px 0;background:#fff;color:#111}
+.rv-btn{display:inline-block;background:#0e7490;color:#fff;border:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;margin:4px 6px 4px 0;text-decoration:none}
+.rv-btn.ghost{background:#fff;color:#155e75;border:1px solid #a5f3fc}
+.rv-btn.stop{background:#e11d48}
+.rv-small{font-size:11.5px;color:#5b7a86;margin-top:4px}
+.rv-count{font-weight:800}
+</style>
+<script>
+/* ===== clone-v8: MODO RÍO — live-voice river via Google Gemini Live (browser WebSocket).
+   The river is a conversation layer OVER the v6/v7 preset floor: every final user
+   transcript is run through the existing matcher (v6Decide: visible presets + hidden
+   manual presets). A confident hit is answered by the preset itself (normal bubble +
+   recorded MP3 when one exists) and injected into the Live session as a [PRESET]
+   client-content turn, so the model does not double-answer.
+   The user's Gemini key lives ONLY in localStorage (ebai_gemini_key) and is only
+   ever sent to Google's WebSocket endpoint. Nothing else receives it. */
+var RIVER_MODEL="gemini-live-1";
+var RIVER_VOICE="Kore";
+var RIVER_KEY_LS="ebai_gemini_key";
+var RIVER_COUNT_LS="ebai_river_sessions";
+var RIVER_FREE_PER_DAY=20;
+var RIVER_SILENCE_MS=60000;
+var RIVER_HARD_MS=14*60*1000;
+var RIVER_SYS="Eres el asistente de voz de EasyBeautyAI para un salón de belleza. Habla en el idioma del usuario (español por defecto). Responde breve y natural, como en una llamada. Si recibes un turno marcado [PRESET], ya respondí con los datos reales del salón: NO lo repitas ni lo contradigas; sigue la conversación con naturalidad.";
+
+/*__V8CORE_START__*/
+/* ---- pure audio math (Node-testable, no DOM) ---- */
+function riverResample(samples,fromRate,toRate){
+  if(fromRate===toRate){var cp=new Float32Array(samples.length);cp.set(samples);return cp}
+  var ratio=fromRate/toRate,outLen=Math.max(1,Math.round(samples.length/ratio)),out=new Float32Array(outLen);
+  for(var i=0;i<outLen;i++){
+    var pos=i*ratio,i0=Math.floor(pos),i1=Math.min(i0+1,samples.length-1),fr=pos-i0;
+    out[i]=samples[i0]*(1-fr)+samples[i1]*fr;
+  }
+  return out;
+}
+function riverFloatToPcm16(samples){
+  var out=new Int16Array(samples.length);
+  for(var i=0;i<samples.length;i++){
+    var s=Math.max(-1,Math.min(1,samples[i]));
+    out[i]=s<0?Math.round(s*0x8000):Math.round(s*0x7FFF);
+  }
+  return out;
+}
+function riverB64FromBytes(bytes){
+  var bin="",CH=0x8000;
+  for(var i=0;i<bytes.length;i+=CH){bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH))}
+  if(typeof btoa==="function")return btoa(bin);
+  return Buffer.from(bytes).toString("base64");
+}
+function riverBytesFromB64(b64){
+  if(typeof atob==="function"){
+    var bin=atob(b64),out=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+    return out;
+  }
+  return new Uint8Array(Buffer.from(b64,"base64"));
+}
+/* one capture chunk: float samples at fromRate -> base64 PCM16 @16k */
+function riverEncodeChunk(samples,fromRate){
+  var rs=riverResample(samples,fromRate,16000),pcm=riverFloatToPcm16(rs);
+  return riverB64FromBytes(new Uint8Array(pcm.buffer,pcm.byteOffset,pcm.byteLength));
+}
+/* one playback chunk: base64 PCM16 @24k -> float samples at 24k */
+function riverDecodeChunk(b64){
+  var bytes=riverBytesFromB64(b64),n=Math.floor(bytes.length/2),out=new Float32Array(n);
+  for(var i=0;i<n;i++){
+    var v=bytes[2*i]|(bytes[2*i+1]<<8);
+    if(v>=0x8000)v-=0x10000;
+    out[i]=v/0x8000;
+  }
+  return out;
+}
+/* ---- preset interception decision (pure, given a decide fn) ----
+   A hit = the v6/v7 matcher confidently answers: kind answer/open/write.
+   kind none/lvpass and the off-topic guardrail are NOT preset hits. */
+function riverIntercept(text,decide){
+  if(!text||typeof decide!=="function")return null;
+  var r=null;
+  try{r=decide(text)}catch(e){return null}
+  if(!r)return null;
+  if(r.kind!=="answer"&&r.kind!=="open"&&r.kind!=="write")return null;
+  if(r.intent==="guardrail")return null;
+  return r;
+}
+/* ---- daily free-session counter (pure helpers) ---- */
+function riverDayKey(d){
+  d=d||new Date();
+  function p(n){return (n<10?"0":"")+n}
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+function riverCountFor(saved,today){
+  if(saved&&saved.date===today&&typeof saved.n==="number")return saved.n;
+  return 0;
+}
+/*__V8CORE_END__*/
+
+/* ---- key + counter storage (localStorage only) ---- */
+function riverGetKey(){
+  try{return (localStorage.getItem(RIVER_KEY_LS)||"").trim()}catch(e){return ""}
+}
+function riverSaveKey(k){
+  try{localStorage.setItem(RIVER_KEY_LS,(k||"").trim())}catch(e){}
+}
+function riverClearKey(){
+  try{localStorage.removeItem(RIVER_KEY_LS)}catch(e){}
+}
+function riverCountRead(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem(RIVER_COUNT_LS)||"null")}catch(e){}
+  return riverCountFor(saved,riverDayKey());
+}
+function riverCountBump(){
+  var n=riverCountRead()+1;
+  try{localStorage.setItem(RIVER_COUNT_LS,JSON.stringify({date:riverDayKey(),n:n}))}catch(e){}
+  return n;
+}
+
+/* ---- river panel UI ---- */
+function riverPanelEl(){return document.getElementById("riverpanel")}
+function riverRenderPanel(){
+  var p=riverPanelEl();if(!p)return;
+  var key=riverGetKey();
+  if(!key){
+    p.innerHTML='<div class="rv-t">🌊 Modo Río — conversación en vivo</div>'
+      +'<div>El río es conversación en vivo, como una llamada. Usa TU llave gratuita de Google (2 minutos, sin tarjeta). En iPhone el río necesita esta llave.</div>'
+      +'<a class="rv-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi llave gratis en Google</a>'
+      +'<input id="rv-key" type="password" placeholder="Pega aquí tu llave de Google" autocomplete="off">'
+      +'<button class="rv-btn" id="rv-savekey" type="button">Guardar llave</button>'
+      +'<div class="rv-small">La llave se guarda solo en este navegador. Nunca se envía a ningún sitio excepto a Google.</div>'
+      +'<div class="rv-small">Sin llave, en computadora, pronto: río dentro del navegador.</div>';
+    var sv=document.getElementById("rv-savekey");
+    if(sv)sv.addEventListener("click",function(){
+      var inp=document.getElementById("rv-key"),v=inp?inp.value.trim():"";
+      if(!v)return;
+      riverSaveKey(v);riverRenderPanel();
+    });
+    return;
+  }
+  var n=riverCountRead(),live=RV.live;
+  p.innerHTML='<div class="rv-t">🌊 Modo Río — conversación en vivo</div>'
+    +(live
+      ?'<button class="rv-btn stop" id="rv-stop" type="button">⏹ Terminar río</button>'
+      :'<button class="rv-btn" id="rv-start" type="button">▶ Iniciar río</button>')
+    +'<div>Sesiones de río hoy: <span class="rv-count">'+n+"/"+RIVER_FREE_PER_DAY+' (gratis)</span></div>'
+    +'<div class="rv-small">Con la llave gratis: ~20 conversaciones al día. Los comandos de siempre son ilimitados.</div>'
+    +'<button class="rv-btn ghost" id="rv-delkey" type="button">Borrar llave</button>';
+  var st=document.getElementById("rv-start");
+  if(st)st.addEventListener("click",riverStart);
+  var sp=document.getElementById("rv-stop");
+  if(sp)sp.addEventListener("click",function(){riverStop("user")});
+  var dk=document.getElementById("rv-delkey");
+  if(dk)dk.addEventListener("click",function(){
+    if(RV.live)riverStop("user");
+    riverClearKey();riverRenderPanel();
+  });
+}
+function riverTogglePanel(){
+  var p=riverPanelEl();if(!p)return;
+  var show=p.style.display==="none";
+  p.style.display=show?"block":"none";
+  if(show)riverRenderPanel();
+}
+function riverSetBtn(){
+  var b=document.getElementById("riverbtn");
+  if(b)b.classList.toggle("on",!!RV.live);
+}
+
+/* ---- river bubbles ---- */
+function riverBotStart(){
+  var log=document.getElementById("chatlog");if(!log)return null;
+  var w=document.getElementById("astwelcome");if(w)w.style.display="none";
+  var d=document.createElement("div");d.className="abub bot lvbub";
+  d.innerHTML='<span class="lv-badge river">Río · Gratis (tu llave)</span><span class="lvtxt"></span>';
+  log.appendChild(d);lvScroll();
+  return d.querySelector(".lvtxt");
+}
+function riverLine(text){
+  var s=riverBotStart();if(s)s.textContent=text;
+}
+function riverNotice(text){
+  riverLine(text);
+  if(typeof v6SpeakTTS==="function")v6SpeakTTS(text,"ES");
+}
+
+/* ---- session state ---- */
+var RV={live:false,ws:null,stream:null,acIn:null,acOut:null,srcNode:null,proc:null,
+  sources:[],playAt:0,userTx:"",botTx:"",botSpan:null,lastSpeech:0,startedAt:0,
+  setupDone:false,userClosed:false,watchT:null,hardT:null};
+
+function riverFlush(){
+  if(RV.acOut){
+    RV.sources.forEach(function(s){try{s.stop()}catch(e){}});
+  }
+  RV.sources=[];RV.playAt=0;
+}
+function riverPlay(b64){
+  if(!RV.acOut)return;
+  var f=riverDecodeChunk(b64);if(!f.length)return;
+  var rs=riverResample(f,24000,RV.acOut.sampleRate);
+  var buf=RV.acOut.createBuffer(1,rs.length,RV.acOut.sampleRate);
+  buf.copyToChannel(rs,0);
+  var src=RV.acOut.createBufferSource();src.buffer=buf;src.connect(RV.acOut.destination);
+  var t=RV.acOut.currentTime;
+  if(!RV.playAt||RV.playAt<t)RV.playAt=t+0.05;
+  try{src.start(RV.playAt)}catch(e){return}
+  RV.playAt+=buf.duration;
+  RV.sources.push(src);
+  src.onended=function(){var i=RV.sources.indexOf(src);if(i>=0)RV.sources.splice(i,1)};
+}
+function riverStartCapture(){
+  var AC=window.AudioContext||window.webkitAudioContext;
+  RV.acIn=new AC();
+  var rate=RV.acIn.sampleRate;
+  RV.srcNode=RV.acIn.createMediaStreamSource(RV.stream);
+  RV.proc=RV.acIn.createScriptProcessor(2048,1,1);
+  var zero=RV.acIn.createGain();zero.gain.value=0;
+  RV.proc.onaudioprocess=function(ev){
+    if(!RV.live)return;
+    var data=ev.inputBuffer.getChannelData(0);
+    var sum=0,i;
+    for(i=0;i<data.length;i+=4)sum+=data[i]*data[i];
+    var rms=Math.sqrt(sum/Math.max(1,data.length/4));
+    if(rms>0.02)RV.lastSpeech=Date.now();
+    if(RV.ws&&RV.ws.readyState===1){
+      try{RV.ws.send(JSON.stringify({realtimeInput:{mediaChunks:[{mimeType:"audio/pcm;rate=16000",data:riverEncodeChunk(data,rate)}]}}))}catch(e){}
+    }
+  };
+  RV.srcNode.connect(RV.proc);RV.proc.connect(zero);zero.connect(RV.acIn.destination);
+}
+function riverInject(text){
+  if(RV.ws&&RV.ws.readyState===1){
+    try{RV.ws.send(JSON.stringify({clientContent:{turns:[{role:"user",parts:[{text:text}]}],turnComplete:true}}))}catch(e){}
+  }
+}
+function riverRenderPreset(r){
+  if(r.kind==="write"){v6ProposeWrite(r);return}
+  if(r.intent&&r.kind==="answer"&&typeof V6!=="undefined")V6.lastIntent=r.intent;
+  v6Say(r);LV.fast++;lvMeter();
+  if(r.audio)v6Speak(r); /* recorded MP3 for the known answers; v6Speak falls back to TTS on error */
+}
+function riverOnUserFinal(text){
+  addBubble(text,"me");
+  var hit=riverIntercept(text,function(t){
+    return v6Decide(t,{lang:(typeof V6!=="undefined"&&V6.lang)||curLang,
+      lastIntent:(typeof V6!=="undefined"&&V6.lastIntent)||null,
+      pendingPrice:(typeof V6!=="undefined"&&V6.pendingPrice)||null});
+  });
+  if(hit){
+    riverFlush();
+    riverRenderPreset(hit);
+    var inj=hit.text||"";
+    if(hit.kind==="write")inj="Ya te mostré la tarjeta de confirmación de ese cambio en el chat.";
+    if(hit.kind==="open")inj=hit.text||"Ya abrí esa pantalla.";
+    riverInject("[PRESET] Ya respondí con datos del salón: "+inj+" No lo repitas; sigue la conversación.");
+  }
+}
+function riverOnMsg(msg){
+  if(msg.setupComplete){
+    RV.setupDone=true;RV.live=true;RV.lastSpeech=Date.now();RV.userTx="";RV.botTx="";RV.botSpan=null;
+    riverCountBump();
+    var AC2=window.AudioContext||window.webkitAudioContext;
+    try{RV.acOut=new AC2()}catch(e){}
+    riverStartCapture();
+    RV.watchT=setInterval(riverWatch,1000);
+    RV.hardT=setTimeout(function(){riverStop("hard")},RIVER_HARD_MS);
+    riverSetBtn();riverRenderPanel();
+    riverLine("🌊 Río abierto. Habla cuando quieras — te escucho.");
+    return;
+  }
+  var sc=msg.serverContent;if(!sc)return;
+  if(sc.interrupted)riverFlush();
+  if(sc.inputTranscription){
+    var it=sc.inputTranscription;
+    if(it.text)RV.userTx+=it.text;
+    if(RV.userTx)lvTx(RV.userTx);
+    if(it.finished&&RV.userTx.trim()){
+      var ut=RV.userTx.trim();RV.userTx="";lvTx("");
+      riverOnUserFinal(ut);
+    }
+  }
+  if(sc.outputTranscription&&sc.outputTranscription.text){
+    if(!RV.botSpan){RV.botSpan=riverBotStart();RV.botTx=""}
+    if(RV.botSpan){RV.botTx+=sc.outputTranscription.text;RV.botSpan.textContent=RV.botTx;lvScroll()}
+  }
+  if(sc.modelTurn&&sc.modelTurn.parts){
+    for(var i=0;i<sc.modelTurn.parts.length;i++){
+      var part=sc.modelTurn.parts[i];
+      if(part&&part.inlineData&&part.inlineData.data)riverPlay(part.inlineData.data);
+    }
+  }
+  if(sc.turnComplete){
+    RV.botSpan=null;RV.botTx="";
+    LV.fast++;lvMeter(); /* river turns count as free in the coverage line */
+  }
+}
+function riverWatch(){
+  if(!RV.live)return;
+  if(Date.now()-RV.lastSpeech>RIVER_SILENCE_MS)riverStop("silence");
+}
+function riverCleanup(){
+  RV.live=false;RV.setupDone=false;
+  if(RV.watchT){clearInterval(RV.watchT);RV.watchT=null}
+  if(RV.hardT){clearTimeout(RV.hardT);RV.hardT=null}
+  riverFlush();
+  if(RV.proc){try{RV.proc.disconnect()}catch(e){} RV.proc=null}
+  if(RV.srcNode){try{RV.srcNode.disconnect()}catch(e){} RV.srcNode=null}
+  if(RV.stream){RV.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});RV.stream=null}
+  if(RV.acIn){try{RV.acIn.close()}catch(e){} RV.acIn=null}
+  if(RV.acOut){try{RV.acOut.close()}catch(e){} RV.acOut=null}
+  if(RV.ws){var ws=RV.ws;RV.ws=null;try{ws.close()}catch(e){}}
+  RV.userTx="";RV.botTx="";RV.botSpan=null;
+  lvTx("");
+  riverSetBtn();
+}
+function riverStop(reason){
+  if(!RV.live&&!RV.ws)return;
+  RV.userClosed=true;
+  riverCleanup();
+  riverRenderPanel();
+  if(reason==="silence")riverNotice("Cerré el río: pasó un minuto sin que hablaras. Así el micrófono no se queda abierto.");
+  else if(reason==="hard")riverNotice("Cerré el río: llegó al límite de la sesión (14 minutos). Puedes abrirlo otra vez cuando quieras.");
+}
+function riverStart(){
+  var key=riverGetKey();
+  if(!key){riverRenderPanel();return}
+  if(RV.live)return;
+  if(typeof LV!=="undefined"&&LV.on&&typeof liveStop==="function")liveStop(false);
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    riverLine("Este navegador no permite usar el micrófono para el río.");
+    return;
+  }
+  RV.userClosed=false;RV.setupDone=false;RV.startedAt=Date.now();
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    RV.stream=stream;
+    var url="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(key);
+    var ws=null;
+    try{ws=new WebSocket(url)}catch(e){riverLine("No se pudo abrir la conexión del río.");riverCleanup();return}
+    RV.ws=ws;
+    ws.onopen=function(){
+      try{ws.send(JSON.stringify({setup:{
+        model:"models/"+RIVER_MODEL,
+        generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:RIVER_VOICE}}}},
+        systemInstruction:{parts:[{text:RIVER_SYS}]},
+        inputAudioTranscription:{},
+        outputAudioTranscription:{}
+      }}))}catch(e){}
+    };
+    ws.onmessage=function(ev){
+      if(typeof ev.data!=="string")return;
+      var msg=null;
+      try{msg=JSON.parse(ev.data)}catch(e){return}
+      riverOnMsg(msg);
+    };
+    ws.onerror=function(){/* the close handler below shows the notice */};
+    ws.onclose=function(ev){
+      var wasLive=RV.live,setupDone=RV.setupDone,userClosed=RV.userClosed;
+      riverCleanup();riverRenderPanel();
+      if(userClosed)return;
+      if(ev&&ev.reason&&/model/i.test(ev.reason)){
+        riverLine("El modelo del río («"+RIVER_MODEL+"») no respondió: el nombre del modelo necesita actualizarse.");
+      }else if(wasLive){
+        riverLine("El río se cerró. Puedes seguir con los comandos de siempre, o tocar «Iniciar río» para volver a abrirlo.");
+      }else if(!setupDone){
+        riverLine("El río no pudo conectar. Revisa tu llave de Google e inténtalo de nuevo. Si el problema sigue, el nombre del modelo («"+RIVER_MODEL+"») podría necesitar actualizarse.");
+      }
+    };
+  }).catch(function(){
+    riverLine("No se pudo usar el micrófono. Revisa el permiso del micrófono en el navegador.");
+  });
+}
+
+/* ---- inject the Modo Río button + panel into the assistant live bar ---- */
+(function(){
+  function init(){
+    var bar=document.getElementById("livebar");
+    if(!bar||document.getElementById("riverbtn"))return;
+    var b=document.createElement("button");
+    b.id="riverbtn";b.type="button";b.textContent="🌊 Modo Río";
+    b.addEventListener("click",riverTogglePanel);
+    var lt=document.getElementById("lvtoggle");
+    if(lt&&lt.nextSibling)bar.insertBefore(b,lt.nextSibling);else bar.appendChild(b);
+    var p=document.createElement("div");
+    p.id="riverpanel";p.style.display="none";
+    bar.appendChild(p);
+    riverRenderPanel();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
 </body>
 </html>
