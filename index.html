@@ -4086,5 +4086,787 @@ th,td{overflow-wrap:break-word}
 .banner{flex-wrap:wrap;gap:4px 10px}
 .dtabs,.dseg2{max-width:100%;overflow-x:auto}
 </style>
+<style>
+/* ===== clone-v11 "two doors": door switch, Door B panel, scorecard ===== */
+#doorbar{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.doorseg{display:flex;background:#e9e2f7;border:1px solid #d5c8f2;border-radius:999px;padding:2px;gap:2px}
+.doorseg button{border:none;background:transparent;color:#4c2a7a;font-family:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.doorseg button.on{background:#5b21b6;color:#fff}
+#scopenbtn{background:#fff;border:1px solid #d5c8f2;color:#4c2a7a;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+#doorbpanel{flex-basis:100%;background:#eef4ff;border:1px solid #b9cdf5;border-radius:10px;padding:10px 12px;font-size:13px;color:#1e3a5f;line-height:1.5}
+#doorbpanel .db-t{font-weight:800;margin-bottom:4px}
+#doorbpanel input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #b9cdf5;border-radius:8px;font-size:16px;margin:6px 0;background:#fff;color:#111}
+#doorbpanel .db-caprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#doorbpanel .db-caprow input{flex:1;min-width:110px;width:auto}
+#doorbpanel select{flex:1;min-width:180px;max-width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #b9cdf5;border-radius:8px;font-size:16px;margin:6px 0;background:#fff;color:#111;font-family:inherit}
+.db-alert{margin-top:6px;background:#fff8e1;border:1px solid #f2d492;color:#6b4e00;border-radius:8px;padding:7px 9px;font-size:12.5px;font-weight:700}
+.db-btn{display:inline-block;background:#1d4ed8;color:#fff;border:none;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin:4px 6px 4px 0;text-decoration:none}
+.db-btn.stop{background:#b91c1c}
+.db-btn.ghost{background:transparent;color:#1d4ed8;border:1px solid #93b4f0}
+.db-small{font-size:11.5px;color:#3d5a80;line-height:1.45}
+.db-privacy{margin-top:8px;background:#fff8e1;border:1px solid #f2d492;color:#6b4e00;border-radius:8px;padding:7px 9px;font-size:12px;line-height:1.5}
+.db-warn{margin-top:6px;background:#fff1f2;border:1px solid #fda4af;color:#881337;border-radius:8px;padding:7px 9px;font-size:12.5px;font-weight:700}
+.db-bar{height:8px;background:#dbe7fd;border-radius:99px;overflow:hidden;margin:6px 0}
+.db-bar i{display:block;height:100%;background:#1d4ed8}
+.db-bar.warn i{background:#e11d48}
+.sc-overlay{position:fixed;inset:0;background:rgba(20,10,40,.55);z-index:3000;display:none;align-items:flex-start;justify-content:center;padding:12px 8px;box-sizing:border-box}
+.sc-overlay.on{display:flex}
+.sc-sheet{background:#fff;color:#1c1430;width:min(560px,100vw - 16px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+.sc-sheet h3{margin:0 0 4px;font-size:16px}
+.sc-sub{font-size:12px;color:#6b5f85;margin-bottom:10px;line-height:1.45}
+.scwrap{overflow-x:auto;max-width:100%}
+table.sctab{border-collapse:collapse;width:100%;font-size:11.5px;min-width:480px}
+table.sctab th,table.sctab td{border:1px solid #e3ddf2;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+table.sctab th{background:#f6f2fd;font-size:11px}
+table.sctab td.win{background:#e7f9ee;font-weight:800}
+.sc-judge{margin-top:10px;font-size:13px;font-weight:700;color:#4c2a7a}
+.sc-close{background:#5b21b6;color:#fff;border:none;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.sc-clear{background:transparent;color:#881337;border:1px solid #fda4af;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;margin-left:8px}
+</style>
+<script>
+/* ===== clone-v11: TWO DOORS — A (today: presets + manual + Gemini river) vs
+   B (same clone, but the exception lane + a river run on Meta's Muse API with
+   Rodrigo's OWN key). Door A code is untouched: v11 only (1) wraps lvAILane so
+   Door B exceptions go to Meta, (2) wraps asstAsk + observes #chatlog to time
+   real answers for the A/B scorecard, (3) wraps riverPlay to catch Door A's
+   real time-to-first-sound. HONESTY RULES: no simulated Meta answers, no
+   prefilled scorecard numbers, no network call from Door B without a key, and
+   every Meta failure is a plain visible line — never a fake answer. ===== */
+
+/*__V11CORE_START__*/
+/* ---- META_CONFIG: every Meta endpoint / model name / rate lives HERE.
+   If Meta's wire differs, this block (+ the adapter functions below) is the
+   one place to fix — a wrong constant is a one-word edit. ---- */
+var META_CONFIG={
+  chatUrl:"https://api.meta.ai/v1/chat/completions",
+  chatModel:"muse-ember-1",
+  chatModelEscalate:"muse-spark-1",
+  realtimeUrl:"wss://api.meta.ai/v1/realtime",
+  realtimeModel:"muse-realtime-1",
+  realtimeVoice:"default",
+  rates:{ /* USD: chat per 1M tokens; realtime per minute */
+    emberInPerMtok:0.07, emberOutPerMtok:0.35,
+    sparkInPerMtok:1.25, sparkOutPerMtok:4.25,
+    realtimePerMin:0.02
+  },
+  systemPrompt:"Eres el asistente de EasyBeautyAI para un salón de belleza. Responde breve, claro y en el idioma del usuario. Ayudas con preguntas abiertas sobre el negocio. Si te piden un dato exacto del salón (ventas, agenda, inventario, comisiones), di con honestidad que ese dato lo responden los comandos del asistente, y sugiere preguntarlo como comando."
+};
+var META_KEY_LS="ebai_meta_key";
+var META_PLAN_LS="ebai_meta_plan";
+var META_SPEND_LS="ebai_meta_spend";
+var DOOR_LS="ebai_door";
+var SCORECARD_LS="ebai_scorecard";
+/* Plan allowance ladder (Rodrigo's design): the salon's plan sets Door B's
+   monthly paid allowance. $29 plan -> $5 · $39 plan -> $6 · $59 plan -> $8.
+   The clone defaults to the $29 tier. No rollover: unspent allowance is
+   never charged and never accumulates. */
+var META_PLANS=[{plan:29,cap:5},{plan:39,cap:6},{plan:59,cap:8}];
+var META_DEFAULT_PLAN=29;
+var META_ALERT_USD=3; /* internal alert at $3 observed — a notice, not a stop */
+function metaCapForPlan(plan){
+  for(var i=0;i<META_PLANS.length;i++)if(META_PLANS[i].plan===plan)return META_PLANS[i].cap;
+  return 5;
+}
+
+function metaMonthKey(d){
+  d=d||new Date();
+  function p(n){return (n<10?"0":"")+n}
+  return d.getFullYear()+"-"+p(d.getMonth()+1);
+}
+/* observed spend for the current month; anything else reads as 0 */
+function metaSpendFor(saved,monthKey){
+  if(saved&&saved.month===monthKey&&typeof saved.usd==="number"&&isFinite(saved.usd)&&saved.usd>0)return saved.usd;
+  return 0;
+}
+function metaChatCost(model,inTok,outTok,cfg){
+  cfg=cfg||META_CONFIG;
+  var r=cfg.rates,spark=(model===cfg.chatModelEscalate);
+  var ri=spark?r.sparkInPerMtok:r.emberInPerMtok;
+  var ro=spark?r.sparkOutPerMtok:r.emberOutPerMtok;
+  var i=(typeof inTok==="number"&&inTok>0)?inTok:0;
+  var o=(typeof outTok==="number"&&outTok>0)?outTok:0;
+  return (i*ri+o*ro)/1000000;
+}
+function metaSpendState(spend,cap){
+  if(!(cap>0))cap=metaCapForPlan(META_DEFAULT_PLAN);
+  var pct=cap>0?(spend/cap*100):0;
+  return {pct:pct,alert:spend>=META_ALERT_USD,warn:pct>=80,stop:spend>=cap};
+}
+/* escalate Ember -> Spark when: the question is long, the answer came back
+   empty, or the answer itself admits low confidence */
+function metaNeedsEscalation(question,answer){
+  if(!answer||!String(answer).trim())return true;
+  if(question&&String(question).length>300)return true;
+  return /\b(no estoy seguro|no estoy segura|no s[eé]\b|no tengo (la )?respuesta|i don'?t know|not sure|n[aã]o sei)\b/i.test(String(answer));
+}
+/* ---- chat adapter: the ONE place that knows the request/response shape ---- */
+function metaBuildBody(model,question,cfg){
+  cfg=cfg||META_CONFIG;
+  return {model:model,max_tokens:400,messages:[
+    {role:"system",content:cfg.systemPrompt},
+    {role:"user",content:String(question||"")}
+  ]};
+}
+function metaParseChat(j){
+  if(!j||typeof j!=="object")return null;
+  var text=null,u=j.usage||{};
+  if(j.choices&&j.choices[0]){
+    var m=j.choices[0].message||j.choices[0];
+    var c=m?m.content:null;
+    if(typeof c==="string")text=c;
+    else if(c&&c.length){var parts=[];for(var i=0;i<c.length;i++){if(c[i]&&typeof c[i].text==="string")parts.push(c[i].text)}if(parts.length)text=parts.join("")}
+    if(!text&&typeof j.choices[0].text==="string")text=j.choices[0].text;
+  }
+  if(!text&&typeof j.response==="string")text=j.response;
+  if(!text||!String(text).trim())return null;
+  var inTok=(typeof u.prompt_tokens==="number")?u.prompt_tokens:(typeof u.input_tokens==="number"?u.input_tokens:0);
+  var outTok=(typeof u.completion_tokens==="number")?u.completion_tokens:(typeof u.output_tokens==="number"?u.output_tokens:0);
+  return {text:String(text),inTok:inTok,outTok:outTok};
+}
+/* ---- realtime adapter: the ONE place that knows the realtime wire shape.
+   Tolerant reader (several known event shapes), single writer per action. ---- */
+function metaRtHello(key,cfg){
+  cfg=cfg||META_CONFIG;
+  return JSON.stringify({type:"session.hello",model:cfg.realtimeModel,apiKey:key||""});
+}
+function metaRtSession(cfg){
+  cfg=cfg||META_CONFIG;
+  return JSON.stringify({type:"session.update",session:{model:cfg.realtimeModel,modalities:["audio","text"],voice:cfg.realtimeVoice,instructions:cfg.systemPrompt}});
+}
+function metaRtAudioMsg(b64){return JSON.stringify({type:"input_audio_buffer.append",audio:b64})}
+function metaRtInjectMsg(text){return JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:String(text||"")}]}})}
+function metaRtParse(raw){
+  var m=null;
+  try{m=(typeof raw==="string")?JSON.parse(raw):raw}catch(e){return null}
+  if(!m||typeof m!=="object")return null;
+  var t=(typeof m.type==="string")?m.type:"";
+  if(m.error||t==="error")return {error:true};
+  if(t==="session.ready"||t==="session.created"||t==="session.updated"||m.ready===true||m.setupComplete)return {ready:true};
+  var b64=null;
+  if(typeof m.delta==="string"&&t.indexOf("audio")>=0)b64=m.delta;
+  if(!b64&&m.audio&&typeof m.audio.data==="string")b64=m.audio.data;
+  if(!b64&&m.response&&m.response.audio&&typeof m.response.audio.data==="string")b64=m.response.audio.data;
+  if(!b64&&m.modelTurn&&m.modelTurn.parts&&m.modelTurn.parts[0]&&m.modelTurn.parts[0].inlineData&&typeof m.modelTurn.parts[0].inlineData.data==="string")b64=m.modelTurn.parts[0].inlineData.data;
+  if(b64)return {audio:b64};
+  if(t==="conversation.item.input_audio_transcription.completed"&&typeof m.transcript==="string"&&m.transcript)return {userFinal:m.transcript};
+  if(m.inputTranscription&&m.inputTranscription.finished&&m.inputTranscription.text)return {userFinal:m.inputTranscription.text};
+  if(t==="response.audio_transcript.delta"&&typeof m.delta==="string")return {botText:m.delta};
+  if(m.outputTranscription&&typeof m.outputTranscription.text==="string"&&m.outputTranscription.text)return {botText:m.outputTranscription.text};
+  return null;
+}
+/* ---- scorecard core (pure) ---- */
+var SC_CMDS=["¿Cuánto vendí hoy?","¿Cuántos clientes tengo mañana?","¿Cómo cierro la caja?","¿Qué se vende más?","¿Quién es mi mejor cliente?","¿Cuánto tengo en inventario?","¿Qué comisiones debo?","¿Soy rentable?","¿Qué clientes no han vuelto?","¿Cuánto gasté este mes?"];
+function scNorm(s){
+  return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
+}
+function scMatchIdx(text){
+  var n=scNorm(text);if(!n)return -1;
+  for(var i=0;i<SC_CMDS.length;i++){
+    var c=scNorm(SC_CMDS[i]);
+    if(n===c||n.indexOf(c)>=0||c.indexOf(n)>=0)return i;
+  }
+  return -1;
+}
+function scEmptyStore(){return {v:1,cmds:{},river:{A:null,B:null}}}
+function scApplyCmd(store,idx,door,rec){
+  if(!store||idx<0||(door!=="A"&&door!=="B"))return store;
+  if(!store.cmds)store.cmds={};
+  if(!store.cmds[idx])store.cmds[idx]={};
+  store.cmds[idx][door]={src:rec.src||null,ms:(typeof rec.ms==="number")?rec.ms:null,cost:(typeof rec.cost==="number")?rec.cost:null};
+  return store;
+}
+function scApplyRiver(store,door,patch){
+  if(!store||(door!=="A"&&door!=="B"))return store;
+  if(!store.river)store.river={A:null,B:null};
+  var cur=store.river[door]||{ttfs:null,cost:null};
+  if(typeof patch.ttfs==="number")cur.ttfs=patch.ttfs;
+  if(typeof patch.cost==="number")cur.cost=patch.cost;
+  store.river[door]=cur;
+  return store;
+}
+/* lower wins; both must be real numbers */
+function scWinner(a,b){
+  if(typeof a!=="number"||typeof b!=="number")return null;
+  if(a<b)return "A";
+  if(b<a)return "B";
+  return null;
+}
+function scFmtMs(ms){
+  if(typeof ms!=="number")return "—";
+  if(ms<1000)return Math.round(ms)+" ms";
+  return (ms/1000).toFixed(1)+" s";
+}
+function scFmtCost(c){
+  if(typeof c!=="number")return "—";
+  if(c===0)return "$0";
+  if(c<0.1)return "$"+c.toFixed(4);
+  return "$"+c.toFixed(2);
+}
+/*__V11CORE_END__*/
+
+/* ---- storage (localStorage only; the Meta key never leaves this browser
+   except to Meta's own endpoints) ---- */
+function metaGetKey(){try{return (localStorage.getItem(META_KEY_LS)||"").trim()}catch(e){return ""}}
+function metaSaveKey(k){try{localStorage.setItem(META_KEY_LS,(k||"").trim())}catch(e){}}
+function metaClearKey(){try{localStorage.removeItem(META_KEY_LS)}catch(e){}}
+function metaPlanRead(){
+  var v=NaN;
+  try{v=parseInt(localStorage.getItem(META_PLAN_LS)||"",10)}catch(e){}
+  for(var i=0;i<META_PLANS.length;i++)if(META_PLANS[i].plan===v)return v;
+  return META_DEFAULT_PLAN;
+}
+function metaPlanSave(plan){try{localStorage.setItem(META_PLAN_LS,String(plan))}catch(e){}}
+/* the cap IS the selected plan's allowance — no free-typed amounts */
+function metaCapRead(){return metaCapForPlan(metaPlanRead())}
+function metaSpendRead(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem(META_SPEND_LS)||"null")}catch(e){}
+  return metaSpendFor(saved,metaMonthKey());
+}
+function metaSpendAdd(usd){
+  if(!(usd>0))return metaSpendRead();
+  var total=metaSpendRead()+usd;
+  try{localStorage.setItem(META_SPEND_LS,JSON.stringify({month:metaMonthKey(),usd:total}))}catch(e){}
+  return total;
+}
+function doorGet(){
+  try{return localStorage.getItem(DOOR_LS)==="B"?"B":"A"}catch(e){return "A"}
+}
+function doorSave(d){try{localStorage.setItem(DOOR_LS,d)}catch(e){}}
+function scLoad(){
+  var s=null;
+  try{s=JSON.parse(localStorage.getItem(SCORECARD_LS)||"null")}catch(e){}
+  if(!s||typeof s!=="object"||!s.cmds)return scEmptyStore();
+  if(!s.river)s.river={A:null,B:null};
+  return s;
+}
+function scSave(s){try{localStorage.setItem(SCORECARD_LS,JSON.stringify(s))}catch(e){}}
+function scRecordCmd(idx,door,rec){
+  var s=scLoad();scApplyCmd(s,idx,door,rec);scSave(s);
+  if(window.__scOpen)scRender();
+}
+function scRecordRiver(door,patch){
+  var s=scLoad();scApplyRiver(s,door,patch);scSave(s);
+  if(window.__scOpen)scRender();
+}
+
+/* ================= DOOR B: exception brain on Meta ================= */
+var META_LAST_OBS=null; /* {cost, at} of the last real Meta chat call */
+function metaBotBubble(badgeText){
+  var log=document.getElementById("chatlog");if(!log)return null;
+  var w=document.getElementById("astwelcome");if(w)w.style.display="none";
+  var d=document.createElement("div");d.className="abub bot lvbub v11bub";
+  d.innerHTML='<span class="lv-badge ai v11badge"></span><span class="lvtxt"></span>';
+  d.querySelector(".v11badge").textContent=badgeText;
+  log.appendChild(d);lvScroll();
+  return d;
+}
+function metaSetBubble(d,badge,text){
+  if(!d)return;
+  var b=d.querySelector(".v11badge");if(b&&badge)b.textContent=badge;
+  var t=d.querySelector(".lvtxt");if(t)t.textContent=text;
+  lvScroll();
+}
+function metaChatCall(model,question){
+  var key=metaGetKey();
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){try{ctrl.abort()}catch(e){}},25000):null;
+  var opts={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+    body:JSON.stringify(metaBuildBody(model,question))};
+  if(ctrl)opts.signal=ctrl.signal;
+  return fetch(META_CONFIG.chatUrl,opts).then(function(r){
+    if(timer)clearTimeout(timer);
+    return r.json().catch(function(){return null}).then(function(j){
+      var parsed=metaParseChat(j);
+      if(!r.ok||!parsed)throw new Error("meta-bad-response");
+      var cost=metaChatCost(model,parsed.inTok,parsed.outTok);
+      metaSpendAdd(cost);
+      return {text:parsed.text,cost:cost,model:model};
+    });
+  },function(err){if(timer)clearTimeout(timer);throw err});
+}
+function metaChatAsk(question){
+  return metaChatCall(META_CONFIG.chatModel,question).then(function(r1){
+    if(metaNeedsEscalation(question,r1.text)){
+      return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
+        r2.cost=r1.cost+r2.cost;
+        META_LAST_OBS={cost:r2.cost,at:Date.now()};
+        return r2;
+      },function(){META_LAST_OBS={cost:r1.cost,at:Date.now()};return r1});
+    }
+    META_LAST_OBS={cost:r1.cost,at:Date.now()};
+    return r1;
+  },function(){
+    /* Ember failed outright: one honest attempt on Spark, then fail loudly */
+    return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
+      META_LAST_OBS={cost:r2.cost,at:Date.now()};
+      return r2;
+    });
+  });
+}
+function metaAILane(text,ex){
+  var key=metaGetKey();
+  if(!key){
+    var d0=metaBotBubble("Muse · IA");
+    metaSetBubble(d0,null,"Falta tu llave de Meta. Estás en la Puerta B: pega tu llave en el panel de la Puerta B y el cerebro de Meta responde. Sin llave, esta puerta no llama a nadie.");
+    return;
+  }
+  var cap=metaCapRead(),spend=metaSpendRead(),st=metaSpendState(spend,cap);
+  if(st.stop){
+    var d1=metaBotBubble("Muse · IA");
+    metaSetBubble(d1,null,"Puerta B en pausa: el gasto observado llegó a tu tope de $"+cap.toFixed(2)+" este mes. Los comandos de siempre y la Puerta A siguen funcionando.");
+    metaRenderPanel();
+    return;
+  }
+  var d=metaBotBubble("Muse · IA");
+  if(!d)return;
+  var tx=d.querySelector(".lvtxt");
+  if(tx)tx.innerHTML='<span class="lvthink"><i></i><i></i><i></i></span> ';
+  metaChatAsk(text).then(function(res){
+    metaSetBubble(d,"Muse · IA · $"+res.cost.toFixed(4),res.text);
+    if(typeof LV!=="undefined"&&LV.on&&typeof v6SpeakTTS==="function"){
+      try{v6SpeakTTS(res.text,(typeof curLang!=="undefined"&&curLang)||"ES")}catch(e){}
+    }
+    metaRenderPanel();
+  },function(){
+    metaSetBubble(d,"Muse · IA","La puerta B no respondió — revisa tu llave.");
+    metaRenderPanel();
+  });
+}
+/* Door B replaces ONLY the exception lane; presets/manual/guardrail run first,
+   exactly as in Door A, because handleUserText reaches lvAILane last. */
+var _lvAILaneDoorA=(typeof lvAILane==="function")?lvAILane:null;
+if(_lvAILaneDoorA){
+  lvAILane=function(text,ex){
+    if(doorGet()==="B"){metaAILane(text,ex);return}
+    _lvAILaneDoorA(text,ex);
+  };
+}
+
+/* ================= DOOR B: Río Muse (Meta realtime) ================= */
+var MR={live:false,ws:null,stream:null,acIn:null,acOut:null,srcNode:null,proc:null,
+  sources:[],playAt:0,botSpan:null,botTx:"",lastSpeech:0,startedAt:0,ready:false,
+  userClosed:false,watchT:null,hardT:null,firstDone:false};
+function mrBotStart(){
+  var log=document.getElementById("chatlog");if(!log)return null;
+  var w=document.getElementById("astwelcome");if(w)w.style.display="none";
+  var d=document.createElement("div");d.className="abub bot lvbub";
+  d.innerHTML='<span class="lv-badge river">Río Muse · Meta</span><span class="lvtxt"></span>';
+  log.appendChild(d);lvScroll();
+  return d.querySelector(".lvtxt");
+}
+function mrLine(text){var s=mrBotStart();if(s)s.textContent=text}
+function mrFlush(){
+  MR.sources.forEach(function(s){try{s.stop()}catch(e){}});
+  MR.sources=[];MR.playAt=0;
+}
+function mrPlay(b64){
+  if(!MR.acOut)return;
+  var f=riverDecodeChunk(b64);if(!f||!f.length)return;
+  if(!MR.firstDone&&MR.startedAt){
+    MR.firstDone=true;
+    scRecordRiver("B",{ttfs:Date.now()-MR.startedAt});
+  }
+  var rs=riverResample(f,24000,MR.acOut.sampleRate);
+  var buf=MR.acOut.createBuffer(1,rs.length,MR.acOut.sampleRate);
+  buf.copyToChannel(rs,0);
+  var src=MR.acOut.createBufferSource();src.buffer=buf;src.connect(MR.acOut.destination);
+  var t=MR.acOut.currentTime;
+  if(!MR.playAt||MR.playAt<t)MR.playAt=t+0.05;
+  try{src.start(MR.playAt)}catch(e){return}
+  MR.playAt+=buf.duration;
+  MR.sources.push(src);
+  src.onended=function(){var i=MR.sources.indexOf(src);if(i>=0)MR.sources.splice(i,1)};
+}
+function mrStartCapture(){
+  var AC=window.AudioContext||window.webkitAudioContext;
+  MR.acIn=new AC();
+  var rate=MR.acIn.sampleRate;
+  MR.srcNode=MR.acIn.createMediaStreamSource(MR.stream);
+  MR.proc=MR.acIn.createScriptProcessor(2048,1,1);
+  var zero=MR.acIn.createGain();zero.gain.value=0;
+  MR.proc.onaudioprocess=function(ev){
+    if(!MR.live)return;
+    var data=ev.inputBuffer.getChannelData(0);
+    var sum=0,i;
+    for(i=0;i<data.length;i+=4)sum+=data[i]*data[i];
+    var rms=Math.sqrt(sum/Math.max(1,data.length/4));
+    if(rms>0.02)MR.lastSpeech=Date.now();
+    if(MR.ws&&MR.ws.readyState===1){
+      try{MR.ws.send(metaRtAudioMsg(riverEncodeChunk(data,rate)))}catch(e){}
+    }
+  };
+  MR.srcNode.connect(MR.proc);MR.proc.connect(zero);zero.connect(MR.acIn.destination);
+}
+function mrOnUserFinal(text){
+  addBubble(text,"me");
+  var hit=riverIntercept(text,function(t){
+    return v6Decide(t,{lang:(typeof V6!=="undefined"&&V6.lang)||curLang,
+      lastIntent:(typeof V6!=="undefined"&&V6.lastIntent)||null,
+      pendingPrice:(typeof V6!=="undefined"&&V6.pendingPrice)||null});
+  });
+  if(hit){
+    mrFlush();
+    riverRenderPreset(hit);
+    var inj=hit.text||"";
+    if(hit.kind==="write")inj="Ya te mostré la tarjeta de confirmación de ese cambio en el chat.";
+    if(hit.kind==="open")inj=hit.text||"Ya abrí esa pantalla.";
+    if(MR.ws&&MR.ws.readyState===1){
+      try{MR.ws.send(metaRtInjectMsg("[PRESET] Ya respondí con datos del salón: "+inj+" No lo repitas; sigue la conversación."))}catch(e){}
+    }
+  }
+}
+function mrOnEvent(ev){
+  if(!ev)return;
+  if(ev.error){mrStop("error");return}
+  if(ev.ready&&!MR.ready){
+    MR.ready=true;MR.live=true;MR.lastSpeech=Date.now();
+    if(!MR.acOut){var AC=window.AudioContext||window.webkitAudioContext;try{MR.acOut=new AC()}catch(e){}}
+    mrStartCapture();
+    MR.watchT=setInterval(mrWatch,1000);
+    MR.hardT=setTimeout(function(){mrStop("hard")},14*60*1000);
+    metaRenderPanel();
+    mrLine("🎙️ Río Muse abierto. Habla cuando quieras — te escucho.");
+    return;
+  }
+  if(typeof ev.audio==="string"){mrPlay(ev.audio);return}
+  if(typeof ev.userFinal==="string"&&ev.userFinal.trim()){mrOnUserFinal(ev.userFinal.trim());return}
+  if(typeof ev.botText==="string"){
+    if(!MR.botSpan){MR.botSpan=mrBotStart();MR.botTx=""}
+    if(MR.botSpan){MR.botTx+=ev.botText;MR.botSpan.textContent=MR.botTx;lvScroll()}
+  }
+}
+function mrWatch(){
+  if(!MR.live)return;
+  if(Date.now()-MR.lastSpeech>60000)mrStop("silence");
+}
+function mrCleanup(){
+  var wasStarted=MR.startedAt>0&&MR.ready;
+  var mins=wasStarted?((Date.now()-MR.startedAt)/60000):0;
+  MR.live=false;MR.ready=false;
+  if(MR.watchT){clearInterval(MR.watchT);MR.watchT=null}
+  if(MR.hardT){clearTimeout(MR.hardT);MR.hardT=null}
+  mrFlush();
+  if(MR.proc){try{MR.proc.disconnect()}catch(e){} MR.proc=null}
+  if(MR.srcNode){try{MR.srcNode.disconnect()}catch(e){} MR.srcNode=null}
+  if(MR.stream){MR.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});MR.stream=null}
+  if(MR.acIn){try{MR.acIn.close()}catch(e){} MR.acIn=null}
+  if(MR.acOut){try{MR.acOut.close()}catch(e){} MR.acOut=null}
+  if(MR.ws){var ws=MR.ws;MR.ws=null;try{ws.close()}catch(e){}}
+  MR.botSpan=null;MR.botTx="";MR.startedAt=0;MR.firstDone=false;
+  return mins;
+}
+function mrStop(reason){
+  if(!MR.live&&!MR.ws&&!MR.ready)return;
+  MR.userClosed=true;
+  var mins=mrCleanup();
+  var cost=null;
+  if(mins>0){
+    cost=mins*META_CONFIG.rates.realtimePerMin;
+    metaSpendAdd(cost);
+    scRecordRiver("B",{cost:cost});
+  }
+  metaRenderPanel();
+  if(reason==="silence")mrLine("Cerré el río Muse: pasó un minuto sin que hablaras. Así el micrófono no se queda abierto.");
+  else if(reason==="hard")mrLine("Cerré el río Muse: llegó al límite de la sesión (14 minutos). Puedes abrirlo otra vez cuando quieras.");
+  else if(reason==="error")mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
+  else if(mins>0)mrLine("Río Muse cerrado. Sesión observada: "+mins.toFixed(1)+" min · ≈ $"+cost.toFixed(2)+" (a $0.02/min).");
+}
+function mrStart(){
+  var key=metaGetKey();
+  if(!key){metaRenderPanel();return}
+  if(MR.live)return;
+  var st=metaSpendState(metaSpendRead(),metaCapRead());
+  if(st.stop){mrLine("Puerta B en pausa: el gasto observado llegó a tu tope de este mes. Los comandos y la Puerta A siguen funcionando.");return}
+  if(typeof LV!=="undefined"&&LV.on&&typeof liveStop==="function")liveStop(false);
+  if(typeof RV!=="undefined"&&RV.live&&typeof riverStop==="function")riverStop("user");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    mrLine((typeof VOICE_ENV!=="undefined"&&(VOICE_ENV.ios||VOICE_ENV.webview))
+      ?"Este navegador no permite usar el micrófono para el río. Abre el enlace en Safari para hablar en vivo."
+      :"Este navegador no permite usar el micrófono para el río.");
+    return;
+  }
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(AC&&!MR.acOut){try{MR.acOut=new AC()}catch(e){}}
+  function go(){
+    if(MR.acOut&&MR.acOut.state==="suspended"){
+      mrLine("🔊 Toca «Iniciar Río Muse» otra vez para activar el sonido.");
+      return;
+    }
+    mrConnect(key);
+  }
+  if(MR.acOut&&MR.acOut.state==="suspended"){
+    var rp=null;try{rp=MR.acOut.resume()}catch(e){}
+    if(rp&&rp.then){rp.then(go);return}
+  }
+  go();
+}
+function mrConnect(key){
+  MR.userClosed=false;MR.ready=false;MR.startedAt=Date.now();MR.firstDone=false;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    MR.stream=stream;
+    var ws=null;
+    try{ws=new WebSocket(META_CONFIG.realtimeUrl)}catch(e){mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG).");mrCleanup();return}
+    MR.ws=ws;
+    ws.onopen=function(){
+      try{ws.send(metaRtHello(key));ws.send(metaRtSession())}catch(e){}
+    };
+    ws.onmessage=function(ev){
+      if(typeof ev.data!=="string")return;
+      mrOnEvent(metaRtParse(ev.data));
+    };
+    ws.onerror=function(){/* the close handler shows the notice */};
+    ws.onclose=function(){
+      var wasReady=MR.ready,userClosed=MR.userClosed;
+      mrCleanup();metaRenderPanel();
+      if(userClosed)return;
+      if(!wasReady)mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
+      else mrLine("El río Muse se cerró. Puedes seguir con los comandos de siempre, o tocar «Iniciar Río Muse» para volver a abrirlo.");
+    };
+  }).catch(function(err){
+    var nm=err&&err.name?err.name:"";
+    if(nm==="NotAllowedError"||nm==="SecurityError"){
+      mrLine("El micrófono está bloqueado. Permite el micrófono para este sitio en los ajustes del navegador e inténtalo de nuevo.");
+    }else if(nm==="NotFoundError"||nm==="OverconstrainedError"||nm==="NotReadableError"){
+      mrLine("No encontré un micrófono disponible en este dispositivo.");
+    }else if(typeof VOICE_ENV!=="undefined"&&(VOICE_ENV.ios||VOICE_ENV.webview)){
+      mrLine("Este navegador no permite usar el micrófono para el río. Abre el enlace en Safari para hablar en vivo.");
+    }else{
+      mrLine("No se pudo usar el micrófono. Revisa el permiso del micrófono en el navegador.");
+    }
+  });
+}
+
+/* ================= DOOR B PANEL ================= */
+var META_PRIVACY_LINE="Usa siempre el nivel Standard de Meta (sin entrenamiento). Nunca actives el nivel Contributor/descuento: ese sí entrena con tus datos.";
+var META_POSTPAID_LINE="Meta cobra postpago: si un salón gasta $1, la compañía paga $1. Lo no gastado nunca se cobró — queda como margen. La allowance se renueva cada ciclo, sin acumulación.";
+function metaPanelEl(){return document.getElementById("doorbpanel")}
+function metaRenderPanel(){
+  var p=metaPanelEl();if(!p)return;
+  var key=metaGetKey();
+  if(!key){
+    p.innerHTML='<div class="db-t">🚪 Puerta B · Muse (Meta) — falta tu llave</div>'
+      +'<div>Falta tu llave de Meta. Consíguela en el panel de desarrolladores de Meta y pégala aquí (1 minuto). Se guarda solo en este navegador y solo se envía a Meta.</div>'
+      +'<input id="db-key" type="password" placeholder="Pega aquí tu llave de Meta" autocomplete="off">'
+      +'<button class="db-btn" id="db-savekey" type="button">Guardar llave</button>'
+      +'<div class="db-small">Sin llave, la Puerta B no llama a nadie: los comandos responden igual que en la Puerta A y las preguntas abiertas te avisan que falta la llave.</div>'
+      +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
+      +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
+    var sv=document.getElementById("db-savekey");
+    if(sv)sv.addEventListener("click",function(){
+      var inp=document.getElementById("db-key"),v=inp?inp.value.trim():"";
+      if(!v)return;
+      metaSaveKey(v);metaRenderPanel();
+    });
+    return;
+  }
+  var cap=metaCapRead(),spend=metaSpendRead(),st=metaSpendState(spend,cap);
+  var pct=Math.min(100,st.pct);
+  p.innerHTML='<div class="db-t">🚪 Puerta B · Muse (Meta) — tu llave está guardada</div>'
+    +(MR.live
+      ?'<button class="db-btn stop" id="db-riverstop" type="button">⏹ Terminar Río Muse</button>'
+      :'<button class="db-btn" id="db-riverstart" type="button">🎙️ Iniciar Río Muse</button>')
+    +'<div>Gasto observado este mes: <b>$'+spend.toFixed(2)+'</b> de tu tope <b>$'+cap.toFixed(2)+'</b> ('+st.pct.toFixed(0)+'%)</div>'
+    +'<div class="db-bar'+(st.warn?" warn":"")+'"><i style="width:'+pct+'%"></i></div>'
+    +(st.stop?'<div class="db-warn">⛔ Tope alcanzado: la parte pagada de la Puerta B está en pausa. Los comandos y la Puerta A siguen funcionando.</div>'
+      :st.warn?'<div class="db-warn">⚠️ Ya vas en el '+st.pct.toFixed(0)+'% de tu tope mensual de la Puerta B.</div>':"")
+    +(st.alert&&!st.stop?'<div class="db-alert">🔔 Alerta interna: $3 — el gasto observado de este ciclo llegó a $'+spend.toFixed(2)+'. Es un aviso interno: la puerta sigue abierta.</div>':"")
+    +'<div class="db-caprow"><span>Plan del salón:</span><select id="db-plan">'
+    +META_PLANS.map(function(t){return '<option value="'+t.plan+'">Plan $'+t.plan+'/mes → allowance $'+t.cap+'/mes</option>'}).join("")
+    +'</select></div>'
+    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los minutos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río $0.02/min.</div>'
+    +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
+    +'<button class="db-btn ghost" id="db-delkey" type="button">Borrar llave</button>'
+    +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
+  var rs=document.getElementById("db-riverstart");
+  if(rs)rs.addEventListener("click",mrStart);
+  var rp=document.getElementById("db-riverstop");
+  if(rp)rp.addEventListener("click",function(){mrStop("user")});
+  var sel=document.getElementById("db-plan");
+  if(sel){
+    sel.value=String(metaPlanRead());
+    sel.addEventListener("change",function(){
+      var v=parseInt(sel.value,10);
+      if(isFinite(v))metaPlanSave(v);
+      metaRenderPanel();
+    });
+  }
+  var dk=document.getElementById("db-delkey");
+  if(dk)dk.addEventListener("click",function(){
+    if(MR.live||MR.ws)mrStop("user");
+    metaClearKey();metaRenderPanel();
+  });
+}
+
+/* ================= DOOR SWITCH ================= */
+function doorSet(d,skipSave){
+  d=(d==="B")?"B":"A";
+  if(!skipSave)doorSave(d);
+  var bA=document.getElementById("doorA"),bB=document.getElementById("doorB");
+  if(bA)bA.classList.toggle("on",d==="A");
+  if(bB)bB.classList.toggle("on",d==="B");
+  var rb=document.getElementById("riverbtn"),rp2=document.getElementById("riverpanel"),dp=metaPanelEl();
+  if(d==="B"){
+    if(typeof RV!=="undefined"&&RV.live&&typeof riverStop==="function")riverStop("user");
+    if(rb)rb.style.display="none";
+    if(rp2)rp2.style.display="none";
+    if(dp){dp.style.display="block";metaRenderPanel()}
+  }else{
+    if(MR.live||MR.ws)mrStop("user");
+    if(rb)rb.style.display="";
+    if(dp)dp.style.display="none";
+  }
+}
+
+/* ================= SCORECARD: measurement ================= */
+var SC_PEND=null; /* {idx, door, t0} */
+var _asstAskV10=(typeof asstAsk==="function")?asstAsk:null;
+if(_asstAskV10){
+  asstAsk=function(q){
+    var idx=scMatchIdx(q);
+    if(idx>=0){
+      SC_PEND={idx:idx,door:doorGet(),t0:(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now()};
+      setTimeout(function(){if(SC_PEND&&SC_PEND.idx===idx)SC_PEND=null},30000);
+    }
+    _asstAskV10(q);
+  };
+}
+function scClassify(bub){
+  if(!bub||bub.querySelector(".lvthink"))return null; /* still thinking */
+  var badge=bub.querySelector(".lv-badge");
+  var bt=badge?badge.textContent:"";
+  var txt=bub.querySelector(".lvtxt");
+  var body=txt?txt.textContent:"";
+  if(!body||!body.trim())return null;
+  if(/Río/.test(bt))return null; /* river bubbles are not typed-path answers */
+  if(/Manual/.test(bt))return {src:"Manual",cost:0};
+  if(/Muse/.test(bt)){
+    var c=null;
+    if(META_LAST_OBS&&(Date.now()-META_LAST_OBS.at)<15000)c=META_LAST_OBS.cost;
+    return {src:"IA · Muse",cost:c};
+  }
+  if(/AI lane/.test(bt))return {src:"IA",cost:null}; /* Door A pretend lane: cost not observed */
+  return {src:"Preset",cost:0};
+}
+function scObserve(){
+  var log=document.getElementById("chatlog");
+  if(!log||typeof MutationObserver==="undefined")return;
+  var mo=new MutationObserver(function(){
+    if(!SC_PEND)return;
+    var bubs=log.querySelectorAll(".abub.bot");
+    if(!bubs.length)return;
+    var last=bubs[bubs.length-1];
+    var cls=scClassify(last);
+    if(!cls)return;
+    var now=(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();
+    var rec={src:cls.src,ms:Math.max(0,Math.round(now-SC_PEND.t0)),cost:cls.cost};
+    var idx=SC_PEND.idx,door=SC_PEND.door;
+    SC_PEND=null;
+    scRecordCmd(idx,door,rec);
+  });
+  mo.observe(log,{childList:true,subtree:true});
+}
+/* Door A river: real time-to-first-sound, from the actual playback entry */
+var V11_RV_SEEN=0;
+if(typeof riverPlay==="function"){
+  var _riverPlayV10=riverPlay;
+  riverPlay=function(b64){
+    try{
+      if(typeof RV!=="undefined"&&RV.live&&RV.startedAt&&RV.startedAt!==V11_RV_SEEN){
+        V11_RV_SEEN=RV.startedAt;
+        scRecordRiver("A",{ttfs:Date.now()-RV.startedAt});
+      }
+    }catch(e){}
+    return _riverPlayV10(b64);
+  };
+}
+
+/* ================= SCORECARD: screen ================= */
+function scRender(){
+  var tb=document.getElementById("scbody");if(!tb)return;
+  var s=scLoad(),html="";
+  function cell(rec,kind){
+    if(!rec)return "—";
+    if(kind==="src")return rec.src||"—";
+    if(kind==="ms")return scFmtMs(rec.ms);
+    return scFmtCost(rec.cost);
+  }
+  for(var i=0;i<SC_CMDS.length;i++){
+    var row=s.cmds[i]||{},ra=row.A,rb=row.B;
+    var wMs=scWinner(ra?ra.ms:null,rb?rb.ms:null);
+    var wCost=scWinner(ra?ra.cost:null,rb?rb.cost:null);
+    html+="<tr><td>"+SC_CMDS[i]+"</td>"
+      +"<td>"+cell(ra,"src")+"</td>"
+      +'<td class="'+(wMs==="A"?"win":"")+'">'+cell(ra,"ms")+"</td>"
+      +'<td class="'+(wCost==="A"?"win":"")+'">'+cell(ra,"cost")+"</td>"
+      +"<td>"+cell(rb,"src")+"</td>"
+      +'<td class="'+(wMs==="B"?"win":"")+'">'+cell(rb,"ms")+"</td>"
+      +'<td class="'+(wCost==="B"?"win":"")+'">'+cell(rb,"cost")+"</td></tr>";
+  }
+  tb.innerHTML=html;
+  var rA=s.river.A,rB=s.river.B;
+  var wT=scWinner(rA?rA.ttfs:null,rB?rB.ttfs:null);
+  var wC=scWinner(rA?rA.cost:null,rB?rB.cost:null);
+  var el=document.getElementById("scriver");
+  if(el){
+    el.innerHTML='<tr><td>🌊 Río — primer sonido</td><td colspan="2" class="'+(wT==="A"?"win":"")+'">'
+      +scFmtMs(rA?rA.ttfs:null)+'</td><td colspan="2" class="'+(wT==="B"?"win":"")+'">'
+      +scFmtMs(rB?rB.ttfs:null)+"</td></tr>"
+      +'<tr><td>🌊 Río — costo por sesión</td><td colspan="2" class="'+(wC==="A"?"win":"")+'">'
+      +scFmtCost(rA?rA.cost:null)+'</td><td colspan="2" class="'+(wC==="B"?"win":"")+'">'
+      +scFmtCost(rB?rB.cost:null)+"</td></tr>";
+  }
+}
+function scOpen(){
+  var o=document.getElementById("scoverlay");if(!o)return;
+  window.__scOpen=true;
+  scRender();
+  o.classList.add("on");
+}
+function scClose(){
+  var o=document.getElementById("scoverlay");if(!o)return;
+  window.__scOpen=false;
+  o.classList.remove("on");
+}
+
+/* ---- inject door bar, Door B panel and scorecard overlay ---- */
+(function(){
+  function init(){
+    var bar=document.getElementById("livebar");
+    if(!bar||document.getElementById("doorbar"))return;
+    var db=document.createElement("div");
+    db.id="doorbar";
+    db.innerHTML='<div class="doorseg" role="group" aria-label="Puertas">'
+      +'<button type="button" id="doorA">Puerta A · Hoy</button>'
+      +'<button type="button" id="doorB">Puerta B · Muse</button></div>'
+      +'<button type="button" id="scopenbtn">📊 Comparar puertas</button>';
+    bar.appendChild(db);
+    var dp=document.createElement("div");
+    dp.id="doorbpanel";dp.style.display="none";
+    bar.appendChild(dp);
+    document.getElementById("doorA").addEventListener("click",function(){doorSet("A")});
+    document.getElementById("doorB").addEventListener("click",function(){doorSet("B")});
+    document.getElementById("scopenbtn").addEventListener("click",scOpen);
+    var ov=document.createElement("div");
+    ov.id="scoverlay";ov.className="sc-overlay";
+    ov.innerHTML='<div class="sc-sheet"><h3>📊 Comparar puertas</h3>'
+      +'<div class="sc-sub">Los mismos 10 comandos en las dos puertas. Fuente, tiempo real de respuesta y costo observado — las celdas sin medir muestran «—». Nada aquí es inventado: cada número nace de una pregunta real que hiciste en esa puerta.</div>'
+      +'<div class="scwrap"><table class="sctab"><thead><tr><th>Comando</th><th>A · Fuente</th><th>A · Tiempo</th><th>A · Costo</th><th>B · Fuente</th><th>B · Tiempo</th><th>B · Costo</th></tr></thead><tbody id="scbody"></tbody><tbody id="scriver"></tbody></table></div>'
+      +'<div class="sc-judge">El juez final: tus oídos, Rodrigo.</div>'
+      +'<div style="margin-top:12px"><button type="button" class="sc-close" id="scclose">Cerrar</button><button type="button" class="sc-clear" id="scclear">Borrar resultados</button></div></div>';
+    document.body.appendChild(ov);
+    document.getElementById("scclose").addEventListener("click",scClose);
+    document.getElementById("scclear").addEventListener("click",function(){
+      scSave(scEmptyStore());scRender();
+    });
+    ov.addEventListener("click",function(ev){if(ev.target===ov)scClose()});
+    doorSet(doorGet(),true);
+    if(doorGet()==="B"){dp.style.display="block";metaRenderPanel()}
+    scObserve();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
+
 </body>
 </html>
