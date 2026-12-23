@@ -4109,6 +4109,10 @@ th,td{overflow-wrap:break-word}
 .db-bar{height:8px;background:#dbe7fd;border-radius:99px;overflow:hidden;margin:6px 0}
 .db-bar i{display:block;height:100%;background:#1d4ed8}
 .db-bar.warn i{background:#e11d48}
+.db-bar.alert i,.db-bar.warn i{background:#d97706}
+.db-bar.stop i{background:#dc2626}
+.db-meter{background:#fff;border:1px solid #b9cdf5;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.5;overflow-wrap:break-word}
+.meta-costline{display:block;margin-top:7px;font-size:12px;font-weight:700;color:#31527c;line-height:1.4;overflow-wrap:break-word}
 .sc-overlay{position:fixed;inset:0;background:rgba(20,10,40,.55);z-index:3000;display:none;align-items:flex-start;justify-content:center;padding:12px 8px;box-sizing:border-box}
 .sc-overlay.on{display:flex}
 .sc-sheet{background:#fff;color:#1c1430;width:min(560px,100vw - 16px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
@@ -4147,13 +4151,14 @@ var META_CONFIG={
   rates:{ /* USD: chat per 1M tokens; realtime per minute */
     emberInPerMtok:0.07, emberOutPerMtok:0.35,
     sparkInPerMtok:1.25, sparkOutPerMtok:4.25,
-    realtimePerMin:0.02
+    realtimePerMin:0.02, realtimeAllInPerMin:0.024, transcribePerMin:0.003
   },
   systemPrompt:"Eres el asistente de EasyBeautyAI para un salón de belleza. Responde breve, claro y en el idioma del usuario. Ayudas con preguntas abiertas sobre el negocio. Si te piden un dato exacto del salón (ventas, agenda, inventario, comisiones), di con honestidad que ese dato lo responden los comandos del asistente, y sugiere preguntarlo como comando."
 };
 var META_KEY_LS="ebai_meta_key";
 var META_PLAN_LS="ebai_meta_plan";
 var META_SPEND_LS="ebai_meta_spend";
+var META_SESSION_SPEND=0; /* page-session sum of measured Meta interactions only */
 var DOOR_LS="ebai_door";
 var SCORECARD_LS="ebai_scorecard";
 /* Plan allowance ladder (Rodrigo's design): the salon's plan sets Door B's
@@ -4187,6 +4192,40 @@ function metaChatCost(model,inTok,outTok,cfg){
   var o=(typeof outTok==="number"&&outTok>0)?outTok:0;
   return (i*ri+o*ro)/1000000;
 }
+function metaModelLabel(model,cfg){
+  cfg=cfg||META_CONFIG;
+  return model===cfg.chatModelEscalate?"Spark":"Ember";
+}
+function metaFmtTokens(n){
+  return (typeof n==="number"&&isFinite(n))?Math.round(n).toLocaleString("en-US"):String(n);
+}
+function metaChatCostLine(obs){
+  if(!obs||!obs.usageMeasured||typeof obs.cost!=="number"||!isFinite(obs.cost))return "💲 no medido";
+  var label=obs.modelLabel||metaModelLabel(obs.model);
+  return "💲 $"+obs.cost.toFixed(4)+" · "+metaFmtTokens(obs.inTok)+" in / "+metaFmtTokens(obs.outTok)+" out · "+label;
+}
+function metaRiverCost(seconds,cfg){
+  cfg=cfg||META_CONFIG;
+  if(typeof seconds!=="number"||!isFinite(seconds)||seconds<=0)return 0;
+  return seconds/60*(cfg.rates.realtimeAllInPerMin||cfg.rates.realtimePerMin);
+}
+function metaRiverCostLine(seconds){
+  var secs=(typeof seconds==="number"&&isFinite(seconds)&&seconds>0)?Math.round(seconds):0;
+  return "🌊 Río Muse: "+secs+" s · $"+metaRiverCost(secs).toFixed(4);
+}
+function metaTranscribeCost(seconds,cfg){
+  cfg=cfg||META_CONFIG;
+  if(typeof seconds!=="number"||!isFinite(seconds)||seconds<=0)return 0;
+  return seconds/60*cfg.rates.transcribePerMin;
+}
+function metaCombineObs(first,second){
+  if(!second)return first;
+  var measured=!!(first&&second&&first.usageMeasured&&second.usageMeasured&&typeof first.cost==="number"&&typeof second.cost==="number");
+  return {text:second.text,cost:measured?first.cost+second.cost:null,
+    inTok:measured?first.inTok+second.inTok:null,outTok:measured?first.outTok+second.outTok:null,
+    usageMeasured:measured,model:second.model,
+    modelLabel:measured?(first.model===second.model?metaModelLabel(second.model):"Ember + Spark"):null};
+}
 function metaSpendState(spend,cap){
   if(!(cap>0))cap=metaCapForPlan(META_DEFAULT_PLAN);
   var pct=cap>0?(spend/cap*100):0;
@@ -4219,9 +4258,10 @@ function metaParseChat(j){
   }
   if(!text&&typeof j.response==="string")text=j.response;
   if(!text||!String(text).trim())return null;
-  var inTok=(typeof u.prompt_tokens==="number")?u.prompt_tokens:(typeof u.input_tokens==="number"?u.input_tokens:0);
-  var outTok=(typeof u.completion_tokens==="number")?u.completion_tokens:(typeof u.output_tokens==="number"?u.output_tokens:0);
-  return {text:String(text),inTok:inTok,outTok:outTok};
+  var inRaw=(typeof u.prompt_tokens==="number")?u.prompt_tokens:u.input_tokens;
+  var outRaw=(typeof u.completion_tokens==="number")?u.completion_tokens:u.output_tokens;
+  var measured=(typeof inRaw==="number"&&isFinite(inRaw)&&inRaw>=0&&typeof outRaw==="number"&&isFinite(outRaw)&&outRaw>=0);
+  return {text:String(text),inTok:measured?inRaw:null,outTok:measured?outRaw:null,usageMeasured:measured};
 }
 /* ---- realtime adapter: the ONE place that knows the realtime wire shape.
    Tolerant reader (several known event shapes), single writer per action. ---- */
@@ -4324,10 +4364,17 @@ function metaSpendRead(){
   return metaSpendFor(saved,metaMonthKey());
 }
 function metaSpendAdd(usd){
-  if(!(usd>0))return metaSpendRead();
+  if(typeof usd!=="number"||!isFinite(usd)||usd<0)return metaSpendRead();
+  if(usd===0)return metaSpendRead();
+  META_SESSION_SPEND+=usd;
   var total=metaSpendRead()+usd;
   try{localStorage.setItem(META_SPEND_LS,JSON.stringify({month:metaMonthKey(),usd:total}))}catch(e){}
   return total;
+}
+function metaSessionSpend(){return META_SESSION_SPEND}
+function metaMeterState(){
+  var cap=metaCapRead(),month=metaSpendRead();
+  return {session:META_SESSION_SPEND,month:month,cap:cap,state:metaSpendState(month,cap)};
 }
 function doorGet(){
   try{return localStorage.getItem(DOOR_LS)==="B"?"B":"A"}catch(e){return "A"}
@@ -4367,6 +4414,15 @@ function metaSetBubble(d,badge,text){
   var t=d.querySelector(".lvtxt");if(t)t.textContent=text;
   lvScroll();
 }
+function metaAppendCostLine(d,obs){
+  if(!d)return;
+  var old=d.querySelector(".meta-costline");if(old)old.remove();
+  var line=document.createElement("div");
+  line.className="meta-costline";
+  line.textContent=metaChatCostLine(obs);
+  d.appendChild(line);
+  lvScroll();
+}
 function metaChatCall(model,question){
   var key=metaGetKey();
   var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
@@ -4379,9 +4435,9 @@ function metaChatCall(model,question){
     return r.json().catch(function(){return null}).then(function(j){
       var parsed=metaParseChat(j);
       if(!r.ok||!parsed)throw new Error("meta-bad-response");
-      var cost=metaChatCost(model,parsed.inTok,parsed.outTok);
-      metaSpendAdd(cost);
-      return {text:parsed.text,cost:cost,model:model};
+      var cost=parsed.usageMeasured?metaChatCost(model,parsed.inTok,parsed.outTok):null;
+      if(typeof cost==="number")metaSpendAdd(cost);else cost=null;
+      return {text:parsed.text,cost:cost,inTok:parsed.inTok,outTok:parsed.outTok,usageMeasured:!!parsed.usageMeasured&&typeof cost==="number",model:model,modelLabel:metaModelLabel(model)};
     });
   },function(err){if(timer)clearTimeout(timer);throw err});
 }
@@ -4389,9 +4445,9 @@ function metaChatAsk(question){
   return metaChatCall(META_CONFIG.chatModel,question).then(function(r1){
     if(metaNeedsEscalation(question,r1.text)){
       return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
-        r2.cost=r1.cost+r2.cost;
-        META_LAST_OBS={cost:r2.cost,at:Date.now()};
-        return r2;
+        var combined=metaCombineObs(r1,r2);
+        META_LAST_OBS={cost:combined.cost,at:Date.now()};
+        return combined;
       },function(){META_LAST_OBS={cost:r1.cost,at:Date.now()};return r1});
     }
     META_LAST_OBS={cost:r1.cost,at:Date.now()};
@@ -4423,12 +4479,15 @@ function metaAILane(text,ex){
   var tx=d.querySelector(".lvtxt");
   if(tx)tx.innerHTML='<span class="lvthink"><i></i><i></i><i></i></span> ';
   metaChatAsk(text).then(function(res){
-    metaSetBubble(d,"Muse · IA · $"+res.cost.toFixed(4),res.text);
+    var badge=(res.usageMeasured&&typeof res.cost==="number")?("Muse · IA · $"+res.cost.toFixed(4)):"Muse · IA";
+    metaSetBubble(d,badge,res.text);
+    metaAppendCostLine(d,res);
     if(typeof LV!=="undefined"&&LV.on&&typeof v6SpeakTTS==="function"){
       try{v6SpeakTTS(res.text,(typeof curLang!=="undefined"&&curLang)||"ES")}catch(e){}
     }
     metaRenderPanel();
   },function(){
+    META_LAST_OBS={cost:null,at:Date.now()};
     metaSetBubble(d,"Muse · IA","Muse Meta no respondió — revisa tu llave.");
     metaRenderPanel();
   });
@@ -4542,7 +4601,8 @@ function mrWatch(){
 }
 function mrCleanup(){
   var wasStarted=MR.startedAt>0&&MR.ready;
-  var mins=wasStarted?((Date.now()-MR.startedAt)/60000):0;
+  var secs=wasStarted?((Date.now()-MR.startedAt)/1000):0;
+  var mins=secs/60;
   MR.live=false;MR.ready=false;
   if(MR.watchT){clearInterval(MR.watchT);MR.watchT=null}
   if(MR.hardT){clearTimeout(MR.hardT);MR.hardT=null}
@@ -4554,23 +4614,26 @@ function mrCleanup(){
   if(MR.acOut){try{MR.acOut.close()}catch(e){} MR.acOut=null}
   if(MR.ws){var ws=MR.ws;MR.ws=null;try{ws.close()}catch(e){}}
   MR.botSpan=null;MR.botTx="";MR.startedAt=0;MR.firstDone=false;
-  return mins;
+  return {mins:mins,secs:secs};
+}
+function mrRecordSessionEnd(secs){
+  if(!(secs>0))return null;
+  var cost=metaRiverCost(Math.round(secs));
+  metaSpendAdd(cost);
+  scRecordRiver("B",{cost:cost});
+  return cost;
 }
 function mrStop(reason){
   if(!MR.live&&!MR.ws&&!MR.ready)return;
   MR.userClosed=true;
-  var mins=mrCleanup();
-  var cost=null;
-  if(mins>0){
-    cost=mins*META_CONFIG.rates.realtimePerMin;
-    metaSpendAdd(cost);
-    scRecordRiver("B",{cost:cost});
-  }
+  var elapsed=mrCleanup();
+  var secs=elapsed.secs||0,cost=null;
+  if(secs>0)cost=mrRecordSessionEnd(secs);
   metaRenderPanel();
+  if(secs>0)mrLine(metaRiverCostLine(secs));
   if(reason==="silence")mrLine("Cerré el río Muse: pasó un minuto sin que hablaras. Así el micrófono no se queda abierto.");
   else if(reason==="hard")mrLine("Cerré el río Muse: llegó al límite de la sesión (14 minutos). Puedes abrirlo otra vez cuando quieras.");
   else if(reason==="error")mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
-  else if(mins>0)mrLine("Río Muse cerrado. Sesión observada: "+mins.toFixed(1)+" min · ≈ $"+cost.toFixed(2)+" (a $0.02/min).");
 }
 function mrStart(){
   var key=metaGetKey();
@@ -4618,8 +4681,14 @@ function mrConnect(key){
     ws.onerror=function(){/* the close handler shows the notice */};
     ws.onclose=function(){
       var wasReady=MR.ready,userClosed=MR.userClosed;
-      mrCleanup();metaRenderPanel();
+      var elapsed=mrCleanup(),secs=(elapsed&&elapsed.secs)||0;
+      metaRenderPanel();
       if(userClosed)return;
+      if(secs>0){
+        mrRecordSessionEnd(secs);
+        metaRenderPanel();
+        mrLine(metaRiverCostLine(secs));
+      }
       if(!wasReady)mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
       else mrLine("El río Muse se cerró. Puedes seguir con los comandos de siempre, o tocar «🌊 Río Muse» para volver a abrirlo.");
     };
@@ -4657,11 +4726,23 @@ function metaWirePlan(){
     });
   }
 }
+var META_HONEST_LABEL="Costos calculados del uso real × precios oficiales de Meta. El tablero de Meta es la confirmación final.";
+function metaMeterHTML(){
+  var m=metaMeterState(),pct=Math.min(100,m.state.pct);
+  var cls=m.state.stop?" stop":(m.state.warn?" warn":(m.state.alert?" alert":""));
+  return '<div class="db-meter" id="db-meter">'
+    +'<div>Sesión: <b>$'+m.session.toFixed(4)+'</b></div>'
+    +'<div>Mes: <b>$'+m.month.toFixed(2)+' de $'+m.cap.toFixed(2)+'</b> ('+m.state.pct.toFixed(0)+'%)</div>'
+    +'<div class="db-small">Este es tu tope mensual del plan seleccionado.</div>'
+    +'<div class="db-bar'+cls+'"><i style="width:'+pct+'%"></i></div>'
+    +'<div class="db-small">'+META_HONEST_LABEL+'</div></div>';
+}
 function metaRenderPanel(){
   var p=metaPanelEl();if(!p)return;
   var key=metaGetKey();
   if(!key){
     p.innerHTML='<div class="db-t">🚪 Muse Meta — falta tu llave</div>'
+      +metaMeterHTML()
       +'<div>Falta tu llave de Meta. Consíguela en el panel de desarrolladores de Meta y pégala aquí (1 minuto). Se guarda solo en este navegador y solo se envía a Meta.</div>'
       +'<input id="db-key" type="password" placeholder="Pega aquí tu llave de Meta" autocomplete="off">'
       +'<button class="db-btn" id="db-savekey" type="button">Guardar llave</button>'
@@ -4684,13 +4765,12 @@ function metaRenderPanel(){
     +(MR.live
       ?'<button class="db-btn stop" id="db-riverstop" type="button">⏹ Terminar Río Muse</button>'
       :'<button class="db-btn" id="db-riverstart" type="button">🌊 Río Muse</button>')
-    +'<div>Gasto observado este mes: <b>$'+spend.toFixed(2)+'</b> de tu tope <b>$'+cap.toFixed(2)+'</b> ('+st.pct.toFixed(0)+'%)</div>'
-    +'<div class="db-bar'+(st.warn?" warn":"")+'"><i style="width:'+pct+'%"></i></div>'
+    +metaMeterHTML()
     +(st.stop?'<div class="db-warn">⛔ Tope alcanzado: la parte pagada de Muse Meta está en pausa. Los comandos y Free siguen funcionando.</div>'
       :st.warn?'<div class="db-warn">⚠️ Ya vas en el '+st.pct.toFixed(0)+'% de tu tope mensual de Muse Meta.</div>':"")
     +(st.alert&&!st.stop?'<div class="db-alert">🔔 Alerta interna: $3 — el gasto observado de este ciclo llegó a $'+spend.toFixed(2)+'. Es un aviso interno: Muse Meta sigue funcionando.</div>':"")
     +metaPlanRowHTML()
-    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los minutos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río $0.02/min.</div>'
+    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los segundos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río base $0.02/min; el medidor suma el total aproximado ≈$0.024/min.</div>'
     +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
     +'<button class="db-btn ghost" id="db-delkey" type="button">Borrar llave</button>'
     +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
