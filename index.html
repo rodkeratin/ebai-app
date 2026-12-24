@@ -4143,15 +4143,16 @@ table.sctab td.win{background:#e7f9ee;font-weight:800}
    one place to fix — a wrong constant is a one-word edit. ---- */
 var META_CONFIG={
   chatUrl:"https://api.meta.ai/v1/chat/completions",
-  chatModel:"muse-ember-1",
-  chatModelEscalate:"muse-spark-1",
-  realtimeUrl:"wss://api.meta.ai/v1/realtime",
-  realtimeModel:"muse-realtime-1",
-  realtimeVoice:"default",
-  rates:{ /* USD: chat per 1M tokens; realtime per minute */
+  chatModel:"muse-ember-1.1",
+  chatModelEscalate:"muse-spark-1.3",
+  realtimeUrl:"wss://api.meta.ai/v1/voice/realtime",
+  realtimeModel:"muse-realtime-voice-1.0",
+  realtimeVoice:"jade",
+  transcribeModel:"muse-voice-transcribe-1.0",
+  rates:{ /* USD: chat per 1M tokens; realtime per minute, metered per second */
     emberInPerMtok:0.07, emberOutPerMtok:0.35,
     sparkInPerMtok:1.25, sparkOutPerMtok:4.25,
-    realtimePerMin:0.02, realtimeAllInPerMin:0.024, transcribePerMin:0.003
+    realtimePerMin:0.02, transcribePerMin:0.003
   },
   systemPrompt:"Eres el asistente de EasyBeautyAI para un salón de belleza. Responde breve, claro y en el idioma del usuario. Ayudas con preguntas abiertas sobre el negocio. Si te piden un dato exacto del salón (ventas, agenda, inventario, comisiones), di con honestidad que ese dato lo responden los comandos del asistente, y sugiere preguntarlo como comando."
 };
@@ -4207,7 +4208,8 @@ function metaChatCostLine(obs){
 function metaRiverCost(seconds,cfg){
   cfg=cfg||META_CONFIG;
   if(typeof seconds!=="number"||!isFinite(seconds)||seconds<=0)return 0;
-  return seconds/60*(cfg.rates.realtimeAllInPerMin||cfg.rates.realtimePerMin);
+  /* $0.02/min metered PER SECOND while connected — silence included */
+  return seconds/60*cfg.rates.realtimePerMin;
 }
 function metaRiverCostLine(seconds){
   var secs=(typeof seconds==="number"&&isFinite(seconds)&&seconds>0)?Math.round(seconds):0;
@@ -4264,14 +4266,38 @@ function metaParseChat(j){
   return {text:String(text),inTok:measured?inRaw:null,outTok:measured?outRaw:null,usageMeasured:measured};
 }
 /* ---- realtime adapter: the ONE place that knows the realtime wire shape.
+   REAL WIRE (Meta developer guide, Muse Realtime Voice, public 17 Dec 2026):
+   wss://api.meta.ai/v1/voice/realtime — one connection = one session; the
+   FIRST JSON frame (within 30 s) is the handshake and the only configuration
+   chance. It carries the key as authorization.access_token (NO "Bearer"
+   prefix — browsers cannot set WebSocket headers anyway), the model, the
+   session instructions, session.audio = 24 kHz mono PCM in and out with the
+   output voice, and session.delegation = "CLIENT" (the clone's own preset
+   brain does the work and returns text; the voice model only speaks it).
    Tolerant reader (several known event shapes), single writer per action. ---- */
-function metaRtHello(key,cfg){
+function metaRtHandshakeFrame(key,cfg){
   cfg=cfg||META_CONFIG;
-  return JSON.stringify({type:"session.hello",model:cfg.realtimeModel,apiKey:key||""});
+  return {
+    model:cfg.realtimeModel,
+    authorization:{access_token:key||""},
+    session:{
+      instructions:cfg.systemPrompt,
+      audio:{
+        input:{format:"pcm",sample_rate:24000,channels:1},
+        output:{format:"pcm",sample_rate:24000,channels:1,voice:cfg.realtimeVoice}
+      },
+      delegation:"CLIENT"
+    }
+  };
 }
-function metaRtSession(cfg){
-  cfg=cfg||META_CONFIG;
-  return JSON.stringify({type:"session.update",session:{model:cfg.realtimeModel,modalities:["audio","text"],voice:cfg.realtimeVoice,instructions:cfg.systemPrompt}});
+function metaRtHello(key,cfg){
+  return JSON.stringify(metaRtHandshakeFrame(key,cfg));
+}
+/* capture chunk for the Meta river: float samples at fromRate -> base64
+   PCM16 @24k (the Gemini path keeps its own 16k encoder, untouched) */
+function metaRtEncodeChunk(samples,fromRate){
+  var rs=riverResample(samples,fromRate,24000),pcm=riverFloatToPcm16(rs);
+  return riverB64FromBytes(new Uint8Array(pcm.buffer,pcm.byteOffset,pcm.byteLength));
 }
 function metaRtAudioMsg(b64){return JSON.stringify({type:"input_audio_buffer.append",audio:b64})}
 function metaRtInjectMsg(text){return JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:String(text||"")}]}})}
@@ -4282,13 +4308,32 @@ function metaRtParse(raw){
   var t=(typeof m.type==="string")?m.type:"";
   if(m.error||t==="error")return {error:true};
   if(t==="session.ready"||t==="session.created"||t==="session.updated"||m.ready===true||m.setupComplete)return {ready:true};
+  /* delegation token usage, when the wire reports it — metered exactly like
+     a chat call by the caller; absent usage stays absent (nothing invented) */
+  var u=m.usage||(m.response&&m.response.usage)||null;
+  if(u){
+    var uIn=(typeof u.prompt_tokens==="number")?u.prompt_tokens:u.input_tokens;
+    var uOut=(typeof u.completion_tokens==="number")?u.completion_tokens:u.output_tokens;
+    if(typeof uIn==="number"&&isFinite(uIn)&&uIn>=0&&typeof uOut==="number"&&isFinite(uOut)&&uOut>=0)
+      return {usage:{inTok:uIn,outTok:uOut}};
+  }
   var b64=null;
   if(typeof m.delta==="string"&&t.indexOf("audio")>=0)b64=m.delta;
+  if(!b64&&typeof m.audio==="string")b64=m.audio;
   if(!b64&&m.audio&&typeof m.audio.data==="string")b64=m.audio.data;
   if(!b64&&m.response&&m.response.audio&&typeof m.response.audio.data==="string")b64=m.response.audio.data;
+  if(!b64&&m.response&&m.response.output&&m.response.output.length){
+    for(var oi=0;oi<m.response.output.length&&!b64;oi++){
+      var oc=m.response.output[oi]&&m.response.output[oi].content;
+      if(oc&&oc.length)for(var oj=0;oj<oc.length;oj++){
+        if(oc[oj]&&typeof oc[oj].audio==="string"){b64=oc[oj].audio;break}
+        if(oc[oj]&&oc[oj].audio&&typeof oc[oj].audio.data==="string"){b64=oc[oj].audio.data;break}
+      }
+    }
+  }
   if(!b64&&m.modelTurn&&m.modelTurn.parts&&m.modelTurn.parts[0]&&m.modelTurn.parts[0].inlineData&&typeof m.modelTurn.parts[0].inlineData.data==="string")b64=m.modelTurn.parts[0].inlineData.data;
   if(b64)return {audio:b64};
-  if(t==="conversation.item.input_audio_transcription.completed"&&typeof m.transcript==="string"&&m.transcript)return {userFinal:m.transcript};
+  if(t.indexOf("input_audio_transcription")>=0&&typeof m.transcript==="string"&&m.transcript)return {userFinal:m.transcript};
   if(m.inputTranscription&&m.inputTranscription.finished&&m.inputTranscription.text)return {userFinal:m.inputTranscription.text};
   if(t==="response.audio_transcript.delta"&&typeof m.delta==="string")return {botText:m.delta};
   if(m.outputTranscription&&typeof m.outputTranscription.text==="string"&&m.outputTranscription.text)return {botText:m.outputTranscription.text};
@@ -4552,7 +4597,7 @@ function mrStartCapture(){
     var rms=Math.sqrt(sum/Math.max(1,data.length/4));
     if(rms>0.02)MR.lastSpeech=Date.now();
     if(MR.ws&&MR.ws.readyState===1){
-      try{MR.ws.send(metaRtAudioMsg(riverEncodeChunk(data,rate)))}catch(e){}
+      try{MR.ws.send(metaRtAudioMsg(metaRtEncodeChunk(data,rate)))}catch(e){}
     }
   };
   MR.srcNode.connect(MR.proc);MR.proc.connect(zero);zero.connect(MR.acIn.destination);
@@ -4578,12 +4623,18 @@ function mrOnUserFinal(text){
 function mrOnEvent(ev){
   if(!ev)return;
   if(ev.error){mrStop("error");return}
+  if(ev.usage){
+    /* delegation tokens reported by the wire: same meter as a chat call */
+    var ucost=metaChatCost(META_CONFIG.chatModel,ev.usage.inTok,ev.usage.outTok);
+    if(ucost>0)metaSpendAdd(ucost);
+    return;
+  }
   if(ev.ready&&!MR.ready){
     MR.ready=true;MR.live=true;MR.lastSpeech=Date.now();
     if(!MR.acOut){var AC=window.AudioContext||window.webkitAudioContext;try{MR.acOut=new AC()}catch(e){}}
     mrStartCapture();
     MR.watchT=setInterval(mrWatch,1000);
-    MR.hardT=setTimeout(function(){mrStop("hard")},14*60*1000);
+    MR.hardT=setTimeout(function(){mrStop("hard")},60*60*1000);
     metaRenderPanel();
     mrLine("🎙️ Río Muse abierto. Habla cuando quieras — te escucho.");
     return;
@@ -4632,7 +4683,7 @@ function mrStop(reason){
   metaRenderPanel();
   if(secs>0)mrLine(metaRiverCostLine(secs));
   if(reason==="silence")mrLine("Cerré el río Muse: pasó un minuto sin que hablaras. Así el micrófono no se queda abierto.");
-  else if(reason==="hard")mrLine("Cerré el río Muse: llegó al límite de la sesión (14 minutos). Puedes abrirlo otra vez cuando quieras.");
+  else if(reason==="hard")mrLine("Cerré el río Muse: llegó al límite de la sesión (60 minutos). Puedes abrirlo otra vez cuando quieras.");
   else if(reason==="error")mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
 }
 function mrStart(){
@@ -4672,7 +4723,8 @@ function mrConnect(key){
     try{ws=new WebSocket(META_CONFIG.realtimeUrl)}catch(e){mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG).");mrCleanup();return}
     MR.ws=ws;
     ws.onopen=function(){
-      try{ws.send(metaRtHello(key));ws.send(metaRtSession())}catch(e){}
+      /* the handshake is ONE first frame — the only configuration chance */
+      try{ws.send(metaRtHello(key))}catch(e){}
     };
     ws.onmessage=function(ev){
       if(typeof ev.data!=="string")return;
@@ -4707,7 +4759,7 @@ function mrConnect(key){
 }
 
 /* ================= DOOR B PANEL ================= */
-var META_PRIVACY_LINE="Usa siempre el nivel Standard de Meta (sin entrenamiento). Nunca actives el nivel Contributor/descuento: ese sí entrena con tus datos.";
+var META_PRIVACY_LINE="Meta ya solo ofrece el nivel Standard: tus datos no entrenan modelos.";
 var META_POSTPAID_LINE="Meta cobra postpago: si un salón gasta $1, la compañía paga $1. Lo no gastado nunca se cobró — queda como margen. La allowance se renueva cada ciclo, sin acumulación.";
 function metaPanelEl(){return document.getElementById("doorbpanel")}
 function metaPlanRowHTML(){
@@ -4770,7 +4822,7 @@ function metaRenderPanel(){
       :st.warn?'<div class="db-warn">⚠️ Ya vas en el '+st.pct.toFixed(0)+'% de tu tope mensual de Muse Meta.</div>':"")
     +(st.alert&&!st.stop?'<div class="db-alert">🔔 Alerta interna: $3 — el gasto observado de este ciclo llegó a $'+spend.toFixed(2)+'. Es un aviso interno: Muse Meta sigue funcionando.</div>':"")
     +metaPlanRowHTML()
-    +'<div class="db-small">El gasto se calcula solo de lo que la API reporta (tokens) y de los segundos reales del río, a las tarifas de Meta: Ember $0.07/$0.35 · Spark $1.25/$4.25 por millón de tokens · río base $0.02/min; el medidor suma el total aproximado ≈$0.024/min.</div>'
+    +'<div class="db-small">Río Muse: $0.02/min por segundo (incluye silencios) + los tokens de delegación, medidos como en el chat.</div>'
     +'<div class="db-small">'+META_POSTPAID_LINE+'</div>'
     +'<button class="db-btn ghost" id="db-delkey" type="button">Borrar llave</button>'
     +'<div class="db-privacy">🔒 '+META_PRIVACY_LINE+'</div>';
