@@ -4150,6 +4150,8 @@ var META_CONFIG={
   realtimeVoice:"jade",
   transcribeModel:"muse-voice-transcribe-1.0",
   transcribeUrl:"https://api.meta.ai/v1/audio/transcriptions",
+  gatewayUrl:"", /* clone-v18: front-door gateway base ("" = direct to api.meta.ai).
+    The panel field (localStorage ebai_meta_gateway) overrides this at runtime. */
   rates:{ /* USD: chat per 1M tokens; realtime per minute, metered per second */
     emberInPerMtok:0.07, emberOutPerMtok:0.35,
     sparkInPerMtok:1.25, sparkOutPerMtok:4.25,
@@ -4162,6 +4164,68 @@ var META_PLAN_LS="ebai_meta_plan";
 var META_SPEND_LS="ebai_meta_spend";
 var META_SESSION_SPEND=0; /* page-session sum of measured Meta interactions only */
 var DOOR_LS="ebai_door";
+/* ---- clone-v18: GATEWAY FRONT DOOR + VIRTUAL KEY + IDEMPOTENCY (core) ----
+   Meta Muse PAYG has NO hard spend cap (alert only), so the cap lives IN
+   FRONT of the key: an optional gateway base URL. When a gateway is saved,
+   ALL Meta traffic routes to {gateway}/v1/... and sends the per-salon
+   VIRTUAL key; the master key is used only in direct mode. metaUrl() is the
+   ONE routing helper every call site uses. */
+var META_GATEWAY_LS="ebai_meta_gateway";
+var META_VKEY_LS="ebai_meta_vkey";
+var META_IDEM_LS="ebai_meta_idem";
+function metaGatewayRead(){
+  var v="";
+  try{v=(localStorage.getItem(META_GATEWAY_LS)||"").trim()}catch(e){}
+  if(!v)v=(META_CONFIG.gatewayUrl||"").trim();
+  return v.replace(/\/+$/,"");
+}
+function metaGatewaySave(v){try{localStorage.setItem(META_GATEWAY_LS,(v||"").trim().replace(/\/+$/,""))}catch(e){}}
+function metaVKeyRead(){try{return (localStorage.getItem(META_VKEY_LS)||"").trim()}catch(e){return ""}}
+function metaVKeySave(v){try{localStorage.setItem(META_VKEY_LS,(v||"").trim())}catch(e){}}
+function metaGatewayOn(){return !!metaGatewayRead()}
+/* the key a call must send: virtual key behind the gateway, master direct */
+function metaActiveKey(){return metaGatewayOn()?metaVKeyRead():metaGetKey()}
+/* path is a Meta API path like "/v1/chat/completions" */
+function metaUrl(path){
+  var gw=metaGatewayRead();
+  if(gw)return gw+path;
+  if(path==="/v1/chat/completions")return META_CONFIG.chatUrl;
+  if(path==="/v1/audio/transcriptions")return META_CONFIG.transcribeUrl;
+  if(path==="/v1/voice/realtime")return META_CONFIG.realtimeUrl;
+  return "https://api.meta.ai"+path;
+}
+function metaWsUrl(){
+  var gw=metaGatewayRead();
+  if(!gw)return META_CONFIG.realtimeUrl;
+  return gw.replace(/^http/,"ws")+"/v1/voice/realtime";
+}
+/* ---- idempotency: one key per USER ACTION; retries/escalations of the same
+   action reuse it. The counter is the panel diagnostic (per local date). ---- */
+var META_IDEM_CURRENT=null;
+function metaIdemTodayKey(d){
+  d=d||new Date();function p(n){return (n<10?"0":"")+n}
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+function metaIdemCount(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem(META_IDEM_LS)||"null")}catch(e){}
+  if(saved&&saved.date===metaIdemTodayKey()&&typeof saved.count==="number"&&isFinite(saved.count)&&saved.count>0)return Math.floor(saved.count);
+  return 0;
+}
+function metaIdemBump(){
+  var c=metaIdemCount()+1;
+  try{localStorage.setItem(META_IDEM_LS,JSON.stringify({date:metaIdemTodayKey(),count:c}))}catch(e){}
+  return c;
+}
+function metaIdemNew(){
+  var id=null;
+  try{if(typeof crypto!=="undefined"&&crypto.randomUUID)id=crypto.randomUUID()}catch(e){}
+  if(!id)id="idem-"+Date.now().toString(36)+"-"+Math.floor(Math.random()*1e9).toString(36);
+  META_IDEM_CURRENT=id;
+  metaIdemBump();
+  return id;
+}
+function metaIdemCurrent(){return META_IDEM_CURRENT||metaIdemNew()}
 var SCORECARD_LS="ebai_scorecard";
 /* Plan allowance ladder (Rodrigo's design): the salon's plan sets Door B's
    monthly paid allowance. $29 plan -> $5 · $39 plan -> $6 · $59 plan -> $8.
@@ -4254,12 +4318,14 @@ function metaNeedsEscalation(question,answer){
   return /\b(no estoy seguro|no estoy segura|no s[eé]\b|no tengo (la )?respuesta|i don'?t know|not sure|n[aã]o sei)\b/i.test(String(answer));
 }
 /* ---- chat adapter: the ONE place that knows the request/response shape ---- */
-function metaBuildBody(model,question,cfg){
+function metaBuildBody(model,question,cfg,idem){
   cfg=cfg||META_CONFIG;
-  return {model:model,max_tokens:400,messages:[
+  var body={model:model,max_tokens:400,messages:[
     {role:"system",content:cfg.systemPrompt},
     {role:"user",content:String(question||"")}
   ]};
+  if(idem)body.idempotency_key=idem;
+  return body;
 }
 function metaParseChat(j){
   if(!j||typeof j!=="object")return null;
@@ -4482,19 +4548,20 @@ function metaAppendCostLine(d,obs){
   lvScroll();
 }
 function metaChatCall(model,question){
-  var key=metaGetKey();
+  var key=metaActiveKey();
+  var idem=metaIdemCurrent();
   var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
   var timer=ctrl?setTimeout(function(){try{ctrl.abort()}catch(e){}},25000):null;
-  var opts={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
-    body:JSON.stringify(metaBuildBody(model,question))};
+  var opts={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,"Idempotency-Key":idem},
+    body:JSON.stringify(metaBuildBody(model,question,null,idem))};
   if(ctrl)opts.signal=ctrl.signal;
-  return fetch(META_CONFIG.chatUrl,opts).then(function(r){
+  return fetch(metaUrl("/v1/chat/completions"),opts).then(function(r){
     if(timer)clearTimeout(timer);
     return r.json().catch(function(){return null}).then(function(j){
       var parsed=metaParseChat(j);
       if(!r.ok||!parsed)throw new Error("meta-bad-response");
       var cost=parsed.usageMeasured?metaChatCost(model,parsed.inTok,parsed.outTok):null;
-      if(typeof cost==="number")metaSpendAdd(cost);else cost=null;
+      if(typeof cost==="number")metaLedgerAdd(cost,"chat");else cost=null;
       return {text:parsed.text,cost:cost,inTok:parsed.inTok,outTok:parsed.outTok,usageMeasured:!!parsed.usageMeasured&&typeof cost==="number",model:model,modelLabel:metaModelLabel(model)};
     });
   },function(err){if(timer)clearTimeout(timer);throw err});
@@ -4519,7 +4586,7 @@ function metaChatAsk(question){
   });
 }
 function metaAILane(text,ex){
-  var key=metaGetKey();
+  var key=metaActiveKey();
   if(!key){
     var d0=metaBotBubble("Muse · IA");
     metaSetBubble(d0,null,"Falta tu llave de Meta. Estás en Muse Meta: pega tu llave en el panel de Muse Meta y el cerebro de Meta responde. Sin llave, Muse Meta no llama a nadie.");
@@ -4639,7 +4706,7 @@ function mrOnEvent(ev){
   if(ev.usage){
     /* delegation tokens reported by the wire: same meter as a chat call */
     var ucost=metaChatCost(META_CONFIG.chatModel,ev.usage.inTok,ev.usage.outTok);
-    if(ucost>0)metaSpendAdd(ucost);
+    if(ucost>0)metaLedgerAdd(ucost,"river");
     return;
   }
   if(ev.ready&&!MR.ready){
@@ -4683,7 +4750,7 @@ function mrCleanup(){
 function mrRecordSessionEnd(secs){
   if(!(secs>0))return null;
   var cost=metaRiverCost(Math.round(secs));
-  metaSpendAdd(cost);
+  metaLedgerAdd(cost,"river");
   scRecordRiver("B",{cost:cost});
   return cost;
 }
@@ -4700,7 +4767,7 @@ function mrStop(reason){
   else if(reason==="error")mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG). Revisa tu llave e inténtalo de nuevo.");
 }
 function mrStart(){
-  var key=metaGetKey();
+  var key=metaActiveKey();
   if(!key){metaRenderPanel();return}
   if(MR.live)return;
   var st=metaSpendState(metaSpendRead(),metaCapRead());
@@ -4733,7 +4800,7 @@ function mrConnect(key){
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     MR.stream=stream;
     var ws=null;
-    try{ws=new WebSocket(META_CONFIG.realtimeUrl)}catch(e){mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG).");mrCleanup();return}
+    try{ws=new WebSocket(metaWsUrl())}catch(e){mrLine("El río de Meta no respondió — el cable de Meta en tiempo real puede necesitar actualizar sus constantes (META_CONFIG).");mrCleanup();return}
     MR.ws=ws;
     ws.onopen=function(){
       /* the handshake is ONE first frame — the only configuration chance */
@@ -5128,7 +5195,7 @@ function metaTranscribeSend(blob,key){
     fd.append("file",blob,"audio."+ext);
     fd.append("model",META_CONFIG.transcribeModel);
   }catch(e){return Promise.resolve(null)}
-  return fetch(META_CONFIG.transcribeUrl,{method:"POST",headers:{"Authorization":"Bearer "+(key||"")},body:fd})
+  return fetch(metaUrl("/v1/audio/transcriptions"),{method:"POST",headers:{"Authorization":"Bearer "+(key||""),"Idempotency-Key":metaIdemNew()},body:fd})
     .then(function(r){
       if(!r||!r.ok)return null;
       return r.json().catch(function(){return null});
@@ -5142,7 +5209,7 @@ function metaMicCleanupStream(){
 function metaMicTap(){
   if(MT16.busy)return;
   if(MT16.rec){metaMicStop();return}
-  var key=metaGetKey();
+  var key=metaActiveKey();
   if(!key){metaTxLine("Falta tu llave de Meta. Pégala en el panel de Muse Meta y este micrófono transcribe con Meta.");return}
   if(metaSpendState(metaSpendRead(),metaCapRead()).stop){
     metaTxLine("Muse Meta en pausa: el gasto observado llegó a tu tope de $"+metaCapRead().toFixed(2)+" este mes. Los comandos de siempre y Free siguen funcionando.");
@@ -5194,7 +5261,7 @@ function metaMicFinish(){
   if(!blob||!blob.size){metaTxLine("No se grabó audio. Inténtalo de nuevo.");return}
   MT16.busy=true;metaMicBtnState();
   metaTxLine("Transcribiendo con Meta…");
-  metaTranscribeSend(blob,metaGetKey()).then(function(text){
+  metaTranscribeSend(blob,metaActiveKey()).then(function(text){
     MT16.busy=false;metaMicBtnState();
     if(!text){metaTxLine("Muse Meta no transcribió — revisa tu llave");return}
     /* DICTATION LOCK: the transcript lands in the field, editable.
@@ -5207,7 +5274,7 @@ function metaMicFinish(){
       if(typeof sendState==="function")sendState();
       try{inp.focus()}catch(e){}
     }
-    metaSpendAdd(metaTranscribeCost(secs));
+    metaLedgerAdd(metaTranscribeCost(secs),"transcribe");
     metaTxLine(metaTranscribeCostLine(secs));
     if(doorGet()==="B")metaRenderPanel();
   });
@@ -5243,5 +5310,214 @@ function v16SyncDoor(){
 })();
 </script>
 
+<style>
+/* ===== clone-v18: zero-idle enforcement stack ===== */
+#v18block{margin-top:10px;border-top:1px dashed #c9b8e8;padding-top:10px}
+#v18block .v18-t{font-weight:800;font-size:13.5px;margin:8px 0 4px}
+#v18block input{width:100%;box-sizing:border-box;margin:4px 0}
+#v18block .v18-row{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+#v18block .v18-diag{font-size:12px;color:#4a3a6b;background:#f3efff;border-radius:8px;padding:6px 8px;margin:6px 0;line-height:1.5}
+#v18block .v18-anom{font-size:12px;color:#92400e;line-height:1.5}
+#v18block .v18-verdict{font-size:12.5px;font-weight:700;margin:4px 0}
+#v18block .v18-sim{font-size:12px;color:#7c2d12}
+</style>
+<script>
+/* ===== clone-v18 — ZERO-IDLE ENFORCEMENT STACK (Rodrigo's order, 2026-12-24;
+   source hunt: zero-idle-api-cost-hunt-20261224). WHY: Meta Muse PAYG is $0
+   idle but Meta offers NO hard spend cap — an email alert only, and the salon
+   still pays overages. So the cap lives IN FRONT of the key:
+   (1) optional gateway front door + per-salon VIRTUAL key (core, metaUrl),
+   (2) idempotency keys per user action (core, metaIdemNew/Current),
+   (3) a per-lane daily LEDGER wrapped around the existing spend store,
+   (4) session guards surfaced (40 turns/session; river silence auto-close),
+   (5) a "Probar tope" pre-call refusal demo (simulation, reversible),
+   (6) a local reconciliation panel (ledger vs Meta's own number).
+   HONESTY RULES unchanged: no key -> no network; simulated spend is labeled
+   SIMULACIÓN everywhere it acts; reconciliation is local — Meta's dashboard
+   is the final confirmation. ===== */
+
+/* ================= LEDGER (per-lane, per-day, timestamped) ================= */
+var META_LEDGER_LS="ebai_meta_ledger";
+function metaLedgerRead(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem(META_LEDGER_LS)||"null")}catch(e){}
+  if(!saved||saved.date!==metaIdemTodayKey()||!Array.isArray(saved.entries))return {date:metaIdemTodayKey(),entries:[]};
+  return saved;
+}
+function metaLedgerSave(led){try{localStorage.setItem(META_LEDGER_LS,JSON.stringify(led))}catch(e){}}
+/* every measured Meta cost flows through here: the original spend store
+   (session + month) is updated exactly as before, PLUS a timestamped,
+   per-lane entry for today's reconciliation. */
+function metaLedgerAdd(usd,lane){
+  var total=metaSpendAdd(usd);
+  if(typeof usd==="number"&&isFinite(usd)&&usd>0){
+    var led=metaLedgerRead();
+    led.entries.push({t:Date.now(),lane:(lane==="river"||lane==="transcribe")?lane:"chat",usd:usd});
+    if(led.entries.length>500)led.entries=led.entries.slice(led.entries.length-500);
+    metaLedgerSave(led);
+  }
+  return total;
+}
+function metaLedgerTotals(){
+  var led=metaLedgerRead(),out={chat:0,river:0,transcribe:0,total:0,count:led.entries.length};
+  for(var i=0;i<led.entries.length;i++){
+    var e=led.entries[i];
+    if(typeof e.usd==="number"&&isFinite(e.usd)){out[e.lane]=(out[e.lane]||0)+e.usd;out.total+=e.usd}
+  }
+  return out;
+}
+/* salon hours 7:00–21:00 local; anything outside is an idle-window anomaly */
+function metaLedgerAnomalies(){
+  var led=metaLedgerRead(),out=[];
+  for(var i=0;i<led.entries.length;i++){
+    var e=led.entries[i],d=new Date(e.t),h=d.getHours();
+    if(h<7||h>=21)out.push(e);
+  }
+  return out;
+}
+function metaFmtHM(t){
+  var d=new Date(t);function p(n){return (n<10?"0":"")+n}
+  return p(d.getHours())+":"+p(d.getMinutes());
+}
+function metaReconVerdict(ledgerTotal,metaUsd){
+  if(typeof metaUsd!=="number"||!isFinite(metaUsd)||metaUsd<0)return null;
+  var diff=Math.abs(metaUsd-ledgerTotal);
+  if(diff<=0.005)return {ok:true,text:"✅ Cuadra"};
+  return {ok:false,text:"⚠️ Diferencia de $"+diff.toFixed(2)};
+}
+
+/* ================= SESSION GUARD: max 40 turns ================= */
+var META_TURNS=0;
+var META_MAX_TURNS=40;
+var _metaAILaneV17=metaAILane;
+metaAILane=function(text,ex){
+  var key=metaActiveKey();
+  var st=metaSpendState(metaSpendRead(),metaCapRead());
+  if(key&&!st.stop){
+    if(META_TURNS>=META_MAX_TURNS){
+      var d=metaBotBubble("Muse · IA");
+      metaSetBubble(d,null,"Llegaste al máximo de 40 turnos de esta sesión de Muse Meta. Abre una conversación nueva (botón +) para seguir: esta guarda evita sesiones — y gastos — sin fin.");
+      return;
+    }
+    META_TURNS++;
+    metaIdemNew(); /* one idempotency key per user action; the Ember->Spark
+                      escalation and any retry of THIS action reuse it */
+  }
+  _metaAILaneV17(text,ex);
+};
+/* a new conversation resets the turn guard */
+(function(){
+  var prev=(typeof asstReset==="function")?asstReset:null;
+  if(prev){
+    asstReset=function(){
+      META_TURNS=0;
+      return prev.apply(this,arguments);
+    };
+  }
+})();
+
+/* ================= PROBAR TOPE (pre-call refusal demo) ================= */
+var META_SIM_LS="ebai_meta_sim";
+function metaSimActive(){
+  try{var s=JSON.parse(localStorage.getItem(META_SIM_LS)||"null");return !!(s&&s.active)}catch(e){return false}
+}
+function metaSimTope(){
+  if(metaSimActive())return;
+  var prev=null;
+  try{prev=JSON.parse(localStorage.getItem(META_SPEND_LS)||"null")}catch(e){}
+  try{localStorage.setItem(META_SIM_LS,JSON.stringify({active:true,prev:prev}))}catch(e){}
+  /* SIMULACIÓN: the observed month spend is set to the plan cap so the REAL
+     hard-stop path (the same check production uses) refuses the next paid
+     call BEFORE any network request. Reversible with Reiniciar prueba. */
+  try{localStorage.setItem(META_SPEND_LS,JSON.stringify({month:metaMonthKey(),usd:metaCapRead()}))}catch(e){}
+  metaRenderPanel();
+}
+function metaSimReset(){
+  var s=null;
+  try{s=JSON.parse(localStorage.getItem(META_SIM_LS)||"null")}catch(e){}
+  try{
+    if(s&&s.prev)localStorage.setItem(META_SPEND_LS,JSON.stringify(s.prev));
+    else localStorage.removeItem(META_SPEND_LS);
+    localStorage.removeItem(META_SIM_LS);
+  }catch(e){}
+  metaRenderPanel();
+}
+
+/* ================= RECONCILIATION (local) ================= */
+var META_RECON_LS="ebai_meta_recon";
+function metaReconRead(){
+  try{var s=JSON.parse(localStorage.getItem(META_RECON_LS)||"null");
+    if(s&&s.date===metaIdemTodayKey()&&typeof s.meta==="number"&&isFinite(s.meta))return s.meta;
+  }catch(e){}
+  return null;
+}
+function metaReconSave(v){try{localStorage.setItem(META_RECON_LS,JSON.stringify({date:metaIdemTodayKey(),meta:v}))}catch(e){}}
+
+/* ================= PANEL AUGMENT ================= */
+var _metaRenderPanelV17=metaRenderPanel;
+metaRenderPanel=function(){
+  _metaRenderPanelV17();
+  v18PanelAugment();
+};
+function v18PanelAugment(){
+  var p=metaPanelEl();if(!p)return;
+  /* the plan row IS the budget the gateway enforces — label it so */
+  var capSpan=p.querySelector(".db-caprow span");
+  if(capSpan)capSpan.textContent="Presupuesto del salón (lo impone la puerta de control):";
+  if(document.getElementById("v18block"))return;
+  var m=metaMeterState(),tot=metaLedgerTotals(),anoms=metaLedgerAnomalies();
+  var reconMeta=metaReconRead(),verdict=reconMeta===null?null:metaReconVerdict(tot.total,reconMeta);
+  var anomHTML="";
+  for(var i=0;i<anoms.length;i++){
+    anomHTML+='<div class="v18-anom">⚠️ Uso fuera de horario: '+metaFmtHM(anoms[i].t)+' · $'+anoms[i].usd.toFixed(4)+' — revisar hoy</div>';
+  }
+  var div=document.createElement("div");
+  div.id="v18block";
+  div.innerHTML=
+    '<div class="v18-t">🛡️ Puerta de control (zero-idle)</div>'
+    +'<div class="db-small">Meta no tiene tope duro propio (solo avisa por correo). La puerta de control va DELANTE de la llave: impone el presupuesto del plan y corta antes de llamar. Sin puerta, el clon va directo a Meta con tu llave, como siempre.</div>'
+    +'<input id="v18-gw" type="text" placeholder="Puerta de control (gateway) — URL, opcional" autocomplete="off">'
+    +'<button class="db-btn ghost" id="v18-gwsave" type="button">Guardar puerta</button>'
+    +'<input id="v18-vkey" type="password" placeholder="Llave virtual del salón" autocomplete="off">'
+    +'<button class="db-btn ghost" id="v18-vksave" type="button">Guardar llave virtual</button>'
+    +'<div class="db-small">Con puerta activa, TODO el tráfico de Meta (chat, río y transcripción) va a la puerta y se envía la llave virtual. La llave principal solo se usa en modo directo.</div>'
+    +'<div class="v18-diag">Guardas: máx 40 turnos/sesión · río se cierra tras 60 s de silencio<br>'
+    +'Claves de idempotencia hoy: '+metaIdemCount()+' · Turnos de esta sesión: '+META_TURNS+'/'+META_MAX_TURNS+'</div>'
+    +'<div class="v18-t">🧪 Probar tope</div>'
+    +(metaSimActive()
+      ?'<div class="v18-sim">SIMULACIÓN ACTIVA: el gasto del mes figura en el tope. La próxima pregunta pagada se rechaza ANTES de llamar (0 llamadas); un comando preset sigue respondiendo gratis.</div>'
+       +'<button class="db-btn ghost" id="v18-simreset" type="button">Reiniciar prueba</button>'
+      :'<div class="db-small">Simula el mes en el tope y comprueba el rechazo previo a la llamada. Es una SIMULACIÓN reversible: no gasta nada.</div>'
+       +'<button class="db-btn ghost" id="v18-simtope" type="button">Probar tope</button>')
+    +'<div class="v18-t">🧾 Conciliación</div>'
+    +'<div class="db-small">Hoy (registro local): chat $'+tot.chat.toFixed(4)+' · río $'+tot.river.toFixed(4)+' · transcripción $'+tot.transcribe.toFixed(4)+' · <b>total $'+tot.total.toFixed(4)+'</b><br>'
+    +'Sesión: $'+m.session.toFixed(4)+' · Mes: $'+m.month.toFixed(2)+' de $'+m.cap.toFixed(2)+'</div>'
+    +(anomHTML||'<div class="db-small">Sin uso fuera de horario hoy (7:00–21:00).</div>')
+    +'<input id="v18-metauso" type="text" inputmode="decimal" placeholder="Uso de hoy según Meta (ej. 0.42)" autocomplete="off">'
+    +'<button class="db-btn ghost" id="v18-cmp" type="button">Comparar</button>'
+    +(verdict?'<div class="v18-verdict">'+verdict.text+'</div>':"")
+    +'<div class="db-small">Conciliación local — el tablero de Meta es la confirmación final.</div>';
+  p.appendChild(div);
+  var gw=document.getElementById("v18-gw");
+  if(gw)gw.value=metaGatewayRead();
+  var vk=document.getElementById("v18-vkey");
+  if(vk)vk.value=metaVKeyRead();
+  var gs=document.getElementById("v18-gwsave");
+  if(gs)gs.addEventListener("click",function(){metaGatewaySave(gw?gw.value:"");metaRenderPanel()});
+  var ks=document.getElementById("v18-vksave");
+  if(ks)ks.addEventListener("click",function(){metaVKeySave(vk?vk.value:"");metaRenderPanel()});
+  var st2=document.getElementById("v18-simtope");
+  if(st2)st2.addEventListener("click",metaSimTope);
+  var sr=document.getElementById("v18-simreset");
+  if(sr)sr.addEventListener("click",metaSimReset);
+  var cmp=document.getElementById("v18-cmp");
+  if(cmp)cmp.addEventListener("click",function(){
+    var inp=document.getElementById("v18-metauso");
+    var v=inp?parseFloat(String(inp.value).replace(",",".")):NaN;
+    if(isFinite(v)&&v>=0){metaReconSave(v);metaRenderPanel()}
+  });
+}
+</script>
 </body>
+
 </html>
