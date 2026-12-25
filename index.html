@@ -3582,6 +3582,7 @@ function riverRenderPanel(){
       +'<input id="rv-key" type="password" placeholder="Pega aquí tu llave de Google" autocomplete="off">'
       +'<button class="rv-btn" id="rv-savekey" type="button">Guardar llave</button>'
       +'<div class="rv-small">La llave se guarda solo en este navegador. Nunca se envía a ningún sitio excepto a Google.</div>'
+      +'<div class="rv-small">¿Ya guardaste tu llave y aquí no aparece? Tu llave vive en el navegador donde la guardaste. Abre esta misma página en ESE navegador (por ejemplo Safari): dentro de otras apps, el clon no puede verla.</div>'
       +'<div class="rv-small">Sin llave, en computadora, pronto: río dentro del navegador.</div>';
     var sv=document.getElementById("rv-savekey");
     if(sv)sv.addEventListener("click",function(){
@@ -4876,6 +4877,7 @@ function metaRenderPanel(){
     p.innerHTML='<div class="db-t">🚪 Muse Meta — falta tu llave</div>'
       +metaMeterHTML()
       +'<div>Falta tu llave de Meta. Consíguela en el panel de desarrolladores de Meta y pégala aquí (1 minuto). Se guarda solo en este navegador y solo se envía a Meta.</div>'
+      +'<div class="db-small">¿Ya pegaste tu llave y aquí no aparece? Tu llave vive en el navegador donde la guardaste. Abre esta misma página en ESE navegador (por ejemplo Safari): dentro de otras apps, el clon no puede verla. Si ya la guardaste en otro navegador, ábrelo allá y toca «Pasar mis llaves a otro navegador».</div>'
       +'<input id="db-key" type="password" placeholder="Pega aquí tu llave de Meta" autocomplete="off">'
       +'<button class="db-btn" id="db-savekey" type="button">Guardar llave</button>'
       +'<div class="db-small">Sin llave, Muse Meta no llama a nadie: los comandos responden igual que en Free y las preguntas abiertas te avisan que falta la llave.</div>'
@@ -5515,6 +5517,140 @@ function v18PanelAugment(){
     var inp=document.getElementById("v18-metauso");
     var v=inp?parseFloat(String(inp.value).replace(",",".")):NaN;
     if(isFinite(v)&&v>=0){metaReconSave(v);metaRenderPanel()}
+  });
+}
+</script>
+<style>
+/* ===== clone-v21 (main): magic-link receiver toast ===== */
+#v21toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));width:calc(100% - 32px);max-width:398px;box-sizing:border-box;z-index:90;background:#241335;color:#fff;border:1px solid #8b5cf6;border-radius:12px;padding:11px 14px;font-family:"Plus Jakarta Sans",-apple-system,sans-serif;font-size:13px;font-weight:600;text-align:center;box-shadow:0 8px 24px rgba(10,4,24,.45)}
+@media(min-width:1024px){#v21toast{bottom:28px}}
+</style>
+<script>
+/* ===== clone-v21 (main): MAGIC-LINK RECEIVER + KEY EXPORT =====
+   The browser-drawer door (Rodrigo's order 2026-12-24, follow-up): a key saved
+   in Safari is invisible inside another app's browser — one store in code, two
+   browser jars in life. The receiver below is ported exactly from the v19
+   tester: keys travel ONLY inside a URL fragment (#fk= / #fm=), land ONLY in
+   localStorage (ebai_gemini_key / ebai_meta_key — the same two keys the clone
+   already uses), and the fragment is scrubbed from the address bar
+   immediately. A key value is NEVER written into this file, the repo, or any
+   URL query string. */
+(function(){
+"use strict";
+var GEM_LS="ebai_gemini_key";   /* == RIVER_KEY_LS in the v8 core */
+var META_LS="ebai_meta_key";    /* == META_KEY_LS in the v11 core */
+var NOTICE_LS="ebai_v21_notice";
+var NOTICE_TXT="🔑 Llave recibida — ya está guardada en este navegador";
+var rawHash=location.hash||"";
+
+/* ---------- MAGIC-LINK RECEIVER (runs before panels ever render) ---------- */
+var v21GotKeys=false;
+if(rawHash.length>1&&rawHash.charAt(0)==="#"){
+  var v21Params={},v21SawKeyParam=false;
+  rawHash.slice(1).split("&").forEach(function(pair){
+    var i=pair.indexOf("=");
+    if(i<=0)return;
+    var k=pair.slice(0,i);
+    if(k!=="fk"&&k!=="fm")return;
+    v21SawKeyParam=true;
+    var v=pair.slice(i+1);
+    try{v=decodeURIComponent(v)}catch(e){return} /* malformed -> ignored silently */
+    v=(v||"").trim();
+    if(v)v21Params[k]=v;
+  });
+  if(v21SawKeyParam){
+    try{
+      if(v21Params.fk){localStorage.setItem(GEM_LS,v21Params.fk);v21GotKeys=true}
+      if(v21Params.fm){localStorage.setItem(META_LS,v21Params.fm);v21GotKeys=true}
+      if(v21GotKeys)localStorage.setItem(NOTICE_LS,"1");
+    }catch(e){}
+    /* scrub the fragment: keys never stay in the address bar */
+    try{history.replaceState(null,"",location.pathname+location.search)}catch(e){try{location.hash=""}catch(e2){}}
+  }
+}
+
+/* toast on load (only when keys actually landed) */
+function v21Toast(){
+  if(!v21GotKeys||!document.body)return;
+  var t=document.createElement("div");
+  t.id="v21toast";t.textContent=NOTICE_TXT;
+  document.body.appendChild(t);
+  setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t)},5000);
+}
+
+/* one-time notice bubble inside the Asistente, on its first open after key load */
+function v21NoticeBubble(){
+  var pending=false;
+  try{pending=localStorage.getItem(NOTICE_LS)==="1"}catch(e){}
+  if(!pending)return;
+  var log=document.getElementById("chatlog");
+  if(!log)return;
+  try{localStorage.removeItem(NOTICE_LS)}catch(e){}
+  var d=document.createElement("div");
+  d.className="abub bot";d.id="v21notice";d.textContent=NOTICE_TXT;
+  log.appendChild(d);
+  var sc=document.querySelector("#ov-asistente .astscroll");
+  if(sc)sc.scrollTop=sc.scrollHeight;
+}
+function v21WatchAsst(){
+  var ov=document.getElementById("ov-asistente");
+  if(!ov)return;
+  if(ov.classList.contains("on"))v21NoticeBubble();
+  if(window.MutationObserver){
+    new MutationObserver(function(){if(ov.classList.contains("on"))v21NoticeBubble()}).observe(ov,{attributes:true,attributeFilter:["class"]});
+  }
+}
+
+if(document.body){v21Toast();v21WatchAsst()}
+else document.addEventListener("DOMContentLoaded",function(){v21Toast();v21WatchAsst()});
+})();
+
+/* ---------- KEY EXPORT (both copies): "Pasar mis llaves a otro navegador" ----------
+   The other half of the door: in the browser where the keys DO live, the
+   Muse Meta key-saved panel gains an export button that builds a magic link
+   to THIS SAME app URL from the SAVED localStorage keys (never re-typed).
+   Building/copying the link makes zero network calls; the keys appear only
+   inside the displayed link's fragment. No key saved -> no button. */
+function v21ExportLink(){
+  var g="",m="";
+  try{g=riverGetKey()||""}catch(e){}
+  try{m=metaGetKey()||""}catch(e){}
+  var parts=[];
+  if(g)parts.push("fk="+encodeURIComponent(g));
+  if(m)parts.push("fm="+encodeURIComponent(m));
+  return location.origin+location.pathname+(parts.length?("#"+parts.join("&")):"");
+}
+var _metaRenderPanelV20=metaRenderPanel;
+metaRenderPanel=function(){
+  _metaRenderPanelV20();
+  v21PanelAugment();
+};
+function v21PanelAugment(){
+  var p=metaPanelEl();if(!p)return;
+  var dk=document.getElementById("db-delkey");
+  if(!dk)return; /* key-saved state only: no key saved -> the button does not render */
+  if(document.getElementById("v21export"))return;
+  var wrap=document.createElement("div");
+  wrap.id="v21export";
+  wrap.innerHTML='<button class="db-btn ghost" id="v21-exportbtn" type="button">📲 Pasar mis llaves a otro navegador</button>'
+    +'<div id="v21-exportbox" style="display:none">'
+    +'<input id="v21-exportlink" type="text" readonly autocomplete="off">'
+    +'<button class="db-btn" id="v21-exportcopy" type="button">Copiar</button>'
+    +'<div class="db-small">Este enlace LLEVA tus llaves dentro: es para abrirlo en TU otro navegador (o tu otra app). No lo envíes a nadie más.</div>'
+    +'</div>';
+  dk.parentNode.insertBefore(wrap,dk.nextSibling);
+  document.getElementById("v21-exportbtn").addEventListener("click",function(){
+    var inp=document.getElementById("v21-exportlink");
+    if(inp)inp.value=v21ExportLink();
+    var box=document.getElementById("v21-exportbox");
+    if(box)box.style.display="block";
+  });
+  document.getElementById("v21-exportcopy").addEventListener("click",function(){
+    var inp=document.getElementById("v21-exportlink");if(!inp)return;
+    var b=document.getElementById("v21-exportcopy");
+    var done=function(){if(b){b.textContent="¡Copiado!";setTimeout(function(){b.textContent="Copiar"},1800)}};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(inp.value).then(done,function(){inp.select();try{document.execCommand("copy")}catch(e){}done()})}
+    else{inp.select();try{document.execCommand("copy")}catch(e){}done()}
   });
 }
 </script>
