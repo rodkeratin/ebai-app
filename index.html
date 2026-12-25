@@ -5518,6 +5518,20 @@ function v18PanelAugment(){
   });
 }
 </script>
+<style>
+/* ===== clone-v20 SCROLL FIX (both copies) =====
+   Root cause: #riverpanel and #doorbpanel mount INSIDE #livebar, which was
+   flex:none with no height bound and no overflow of its own, inside
+   .asstpanel (fixed height, overflow:hidden). A tall panel (Muse Meta
+   key-saved: meter+plan+gateway+conciliación+diagnostics) could not scroll
+   and its overflow was clipped by the panel root — the reported lock.
+   Fix: the bar may shrink (flex:0 1 auto + min-height:0) and each panel is a
+   proper scroller with a viewport-relative cap, so the chat input row
+   (.astin, flex:none) stays pinned and reachable at all times. */
+#livebar{flex:0 1 auto;min-height:0}
+#doorbpanel,#riverpanel{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:max(140px,min(400px,calc(100dvh - 400px)))}
+@media(max-width:1023px){#doorbpanel,#riverpanel{max-height:max(120px,calc(100dvh - 330px))}}
+</style>
 </body>
 
 </html>
