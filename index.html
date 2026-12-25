@@ -2834,10 +2834,68 @@ function v6DateSlot(t){
 }
 var V6_OFFTOPIC=["presidente","president","clima","weather","chiste","joke","piada","futbol","football","soccer","politica","politics","noticias","news","capital de","pelicula","movie","filme","cancion","song","musica","receta de cocina","cocinar","dios","religion","horoscopo","loteria","bitcoin","famoso","celebridad","cuentame un","contame un","tell me a joke","me conta uma"];
 var V6_BIZ=["venta","vend","sales","venda","cita","agenda","cliente","client","inventario","inventory","estoque","stock","producto","product","produto","servicio","service","servico","comision","comission","comissao","propina","tip","gasto","expense","despesa","egreso","meta","goal","presupuesto","budget","orcamento","precio","price","preco","ticket","cobrado","pendiente","pendente","salon","negocio","business","equipo","team","equipe","personal","estilista","stylist","pantalla","screen","tela","abre","abrir","open","factur","ingreso","revenue","renta","aluguel","marketing","insumo","keratina","balayage","tinte","decolorante","shampoo"];
+/* ================= v27 OPEN-QUESTION GUARD (advice-seeking) =================
+   Rodrigo's live bug (2026-12-25): "¿Qué promoción puedo hacer para vender
+   más?" got today's sales report — the matcher grabbed "vender" and fired a
+   data intent on a question that is NOT a command. These patterns detect
+   ADVICE / IDEA-SEEKING phrasing (ES/EN/PT) on normalized text. The guard
+   stage sits after the exact pool + manual exact-key gates and BEFORE the
+   manual fuzzy match and every keyword family, so it can only preempt WEAK
+   matches — never an exact key, never a deterministic rule. Probe-verified
+   against all 307 pool phrases + 907 manual keys: zero registered phrases
+   caught (the one early collision, the manual how-to "how do i get google
+   reviews", is why "get" needs "more/new" after it). */
+var V6_ADVICE_GOAL_ES="vender|atraer|mejorar|conseguir|aumentar|ganar|crecer|promocionar|fidelizar|llenar";
+var V6_ADVICE=[
+  /* ES */
+  /\bque puedo hacer\b/,
+  /\bque hago para\b/,
+  new RegExp("\\bcomo (puedo|podria|hago)\\b[^.]*\\b("+V6_ADVICE_GOAL_ES+")\\b"),
+  new RegExp("\\bcomo (vendo|atraigo|mejoro|consigo|aumento|gano) mas\\b"),
+  new RegExp("\\bquiero ("+V6_ADVICE_GOAL_ES+")\\b"),
+  /\bideas? para\b/,/\bdame (una )?idea/,/\bse te ocurre\b/,
+  /\bque promocion(es)?\b[^.]*\b(hacer|crear|ofrecer|lanzar|puedo|podria|debo|recomiendas|conviene|pongo|armo)\b/,
+  /\bque (me recomiendas|recomiendas|me sugieres)\b/,/\brecomiendame\b/,/\bsugiereme\b/,
+  /\b(dame|sugerencias|algun) consejo/,/\bsugerencias para\b/,
+  /\bdeberia\b[^.]*\b(contratar|hacer|ofrecer|subir|bajar|cambiar|abrir|poner|agregar|crear)\b/,
+  /* EN */
+  /\bwhat (can|should|could) i do\b/,
+  /\bhow (can|could|do) i (sell|attract|improve|grow|bring)\b/,
+  /\bhow (can|could|do) i get (more|new)\b/,
+  /\bhow can i\b[^.]*\bmore (clients|sales|customers)\b/,
+  /\bideas (for|to)\b/,/\bany ideas\b/,
+  /\bwhat promotion\b/,/\bwhat (do you|would you) recommend\b/,/\brecommend (me|something)\b/,
+  /\bshould i (hire|offer|raise|lower|change|run|do)\b/,
+  /\bi want to (sell|attract|get|improve|grow)\b/,/\bhow to sell more\b/,/\bget more (clients|customers|sales)\b/,
+  /* PT */
+  /\bo que (posso|devo|poderia) fazer\b/,
+  /\bcomo (posso|faco para)\b[^.]*\b(vender|atrair|melhorar|conseguir|aumentar|ganhar)\b/,
+  /\bcomo faco para\b/,/\bcomo (vender|atrair|melhorar) mais\b/,
+  /\bideias para\b/,/\bme da (uma )?ideia/,
+  /\bque promocao\b[^.]*\b(fazer|criar|oferecer|posso|recomenda)\b/,
+  /\bo que voce (me )?recomenda\b/,/\bme recomenda\b/,
+  /\bdevo (contratar|fazer|oferecer|mudar|aumentar)\b/,
+  /\bquero (vender|atrair|melhorar|conseguir|aumentar) mais\b/
+];
+function v6AdviceAsk(t){
+  if(!t)return false;
+  /* a concrete transaction in progress is a WRITE, not advice:
+     transaction verb + a number ("quiero vender un shampoo por 50") */
+  if(/\d/.test(t)&&/\b(registra|registrar|registre|cobra|cobrar|cobre|agrega|agregar|agregue|anota|anotar|vende|vender|vendio)\b/.test(t))return false;
+  /* a direct data core wins: amount question + a date slot is a data ask
+     ("¿cómo puedo saber cuánto vendí ayer?") */
+  if(/\b(cuanto|cuanta|cuantos|cuantas|quanto|quanta|quantos|quantas|how much|how many)\b/.test(t)&&v6DateSlot(t))return false;
+  for(var i=0;i<V6_ADVICE.length;i++){if(V6_ADVICE[i].test(t))return true}
+  return false;
+}
 function v6Decide(text,state){
   state=state||{};
   var raw=text||"",t=v6EarFix(v6Norm(raw)),lang=v6LangOf(raw,state.lang||"ES");
   function A(intent,extra){var a=v6Ans(intent,lang,extra||{},state);a.kind="answer";return a}
+  /* v27: AW = same answer, tagged WEAK (family catch-all default: one loose
+     keyword fired it, no sub-rule did). The Free-door confidence floor uses
+     the tag; the answer itself is unchanged. */
+  function AW(intent,extra){var a=A(intent,extra);a.weak=1;return a}
   if(!t)return{kind:"none"};
   /* 0) exact pool phrase */
   for(var i=0;i<V6POOL_FLAT.length;i++){if(V6POOL_FLAT[i].norm===t)return v6ActToResult(V6POOL_FLAT[i].act,lang,state,raw)}
@@ -2864,6 +2922,14 @@ function v6Decide(text,state){
   }
   var v6HasTime=/\b\d{1,2}(:\d{2})?\s*(a\.?\s*m\.?|p\.?\s*m\.?|de la tarde|de la manana)\b/.test(t)||/\b(a las|at)\s+\d{1,2}\b/.test(t);
   if(v6HasTime&&v6FindClient(t)&&!/\b(quien|cuanto|cuanta|cuantos|que|cual|como|what|how|who|quanto|quem|qual)\b/.test(t))return{kind:"none"};
+  /* 0c) v27 ADVICE GUARD: advice/idea-seeking phrasing is NOT a command.
+     Sits after the exact pool (0), the manual exact-key gate (0a) and the
+     LV territory gate (0b), so exact keys and deterministic territory still
+     win; everything it preempts downstream (manual fuzzy, write patterns,
+     keyword families) is by definition a weaker match than an exact key.
+     The router turns kind "advice" into the honest line + the Muse Meta
+     carry-over chip in the Free door. */
+  if(v6AdviceAsk(t))return{kind:"advice",lang:lang,raw:raw};
   /* 1) pending price amount ("¿a qué precio?" -> user answers a number) */
   if(state.pendingPrice){var m2=t.match(/(\d[\d.,]*)/);
     if(m2&&t.length<=26&&!/\b(que|cuanto|cuanta|cual|como|what|how|quanto|qual)\b/.test(t)){var amt2=parseFloat(m2[1].replace(/,/g,""));if(amt2>0)return{kind:"write",write:{type:"precio",servicio:state.pendingPrice,amt:amt2},intent:"escribir",lang:lang}}
@@ -2954,7 +3020,7 @@ function v6Decide(text,state){
     if(ss==="anio")return A("vanio");
     if(ss==="mes")return A("vmes");
     if(ss==="manana")return A("vsem");
-    return A("vhoy");
+    return AW("vhoy");
   }
   if(v6Has(t,"pendiente por cobrar","pendente a receber","pending to collect"))return A("pend");
   if(v6Has(t,"se vende mas","mais vendido","best seller"))return A("qsvm");
@@ -2970,7 +3036,7 @@ function v6Decide(text,state){
     if(s2==="manana")return A("aman");
     if(s2==="semana")return A("asem");
     if(s2==="ayer")return A("aayer");
-    return A("ahoy");
+    return AW("ahoy");
   }
   /* 12) inventory family */
   if(v6Has(t,"cuesta mas","custa mais","costs the most")===false&&v6Has(t,"cuanto cuesta","cuesta el","cuesta la","cuesta un","precio de","precio del","price of","quanto custa","preco de","preco do")){
@@ -2985,7 +3051,7 @@ function v6Decide(text,state){
     if(v6Has(t,"mas caro","mais caro","most expensive"))return A("iprice");
     if(v6Has(t,"mayor valor","maior valor","largest value"))return A("ivalorprod");
     var pr=v6FindProd(t);if(pr)return A("prodnamed",{prod:pr});
-    return A("ivalor");
+    return AW("ivalor");
   }
   var pr2=v6FindProd(t);
   if(pr2&&(v6Has(t,"cuanto","queda","stock","tenho","tengo","quanto")))return A("prodnamed",{prod:pr2});
@@ -2998,7 +3064,7 @@ function v6Decide(text,state){
   }
   if(v6Has(t,"tasas de comision","tasa maestra","master rate","taxas de comissao","que comision gana"))return A("tasas");
   if(v6Has(t,"quien gano mas comisiones","quem ganhou mais","most commissions"))return A("staffcombest");
-  if(v6Has(t,"comision","comisiones","commission","comissoes","comissao"))return A("comisiones");
+  if(v6Has(t,"comision","comisiones","commission","comissoes","comissao"))return AW("comisiones");
   if(v6Has(t,"quien vendio mas","quem vendeu mais","who sold the most"))return A("staffventas");
   if(v6Has(t,"ventas por estilista","vendas por estilista","sales by stylist"))return A("staffventas");
   /* 14) expenses family */
@@ -3018,22 +3084,22 @@ function v6Decide(text,state){
     var gs=v6DateSlot(t);
     if(gs==="hoy")return A("ghoy");
     if(gs==="semana")return A("gsem");
-    return A("gmes");
+    return AW("gmes");
   }
   /* 15) budget / goal */
   if(v6Has(t,"presupuesto","budget","orcamento")){
     if(v6Has(t,"gastos de operacion","gastos de operación"))return A("presgastos");
-    return A("pres");
+    return AW("pres");
   }
   if(v6Has(t,"meta","goal")){
-    return A("metam");
+    return AW("metam");
   }
   /* 16) clients family */
   if(v6Has(t,"cliente","clientes","client","clients")){
     if(v6Has(t,"nuevos","novos","new"))return A("cnuevos");
     if(v6Has(t,"regresan","regresando","voltam","come back","returning"))return A("cregresan");
     if(v6Has(t,"cumpleanos","cumple","aniversario","birthday","aniversarios"))return A("cnodata");
-    return A("ctotal");
+    return AW("ctotal");
   }
   /* 17) general */
   if(v6Has(t,"resumen","summary","resumo","que paso hoy","actividad","activity","atividade","como va el salon","como va el negocio","como esta el dia","algo importante"))return A("resumen");
@@ -3178,6 +3244,24 @@ function v6Route(text){
     if(!V6.justRan&&V6.fromCmd){V6.fromCmd=null;var bc0=document.getElementById("v6backchip");if(bc0)bc0.style.display="none"}
     V6.justRan=false;
     return false;
+  }
+  /* v27: OPEN-QUESTION GUARDRAIL + CONFIDENCE FLOOR (Free door).
+     kind "advice": the honest line + carry-over chip here; in the Muse Meta
+     door it falls through (return false) so the exception lane answers it.
+     weak + bare: a family catch-all fired on a bare mention with no
+     structure (no question word, date, number or named entity) — the honest
+     no-match line + closest command chips replace the confident guess.
+     Structured weak matches keep their answer (probe: 0 flips across the
+     whole v26 text + audio batteries). */
+  if(r.kind==="advice"){
+    if(typeof doorGet==="function"&&doorGet()==="B")return false;
+    if(typeof v27AdviceSay==="function"){v27AdviceSay(r);LV.fast++;lvMeter();return true}
+    return false;
+  }
+  if(r.kind==="answer"&&r.weak&&!(typeof doorGet==="function"&&doorGet()==="B")){
+    if(typeof v27IsBare==="function"&&typeof v27FloorSay==="function"&&v27IsBare(text)){
+      v27FloorSay(text,r);LV.fast++;lvMeter();return true;
+    }
   }
   V6.justRan=false;
   if(r.intent==="guardrail"){
@@ -5760,7 +5844,10 @@ if(document.body){v21Toast();v21WatchAsst()}
 else document.addEventListener("DOMContentLoaded",function(){v21Toast();v21WatchAsst()});
 })();
 
-/* ---------- KEY EXPORT (both copies): "Pasar mis llaves a otro navegador" ----------
+/* ---------- KEY EXPORT (both copies): "🔗 Crear enlace para compartir
+   (con llaves)" — v27 renamed the button to say what it is FOR (sharing a
+   link that carries the keys); its subtitle keeps the original words
+   "Pasar mis llaves a otro navegador", which the no-key hint references.
    The other half of the door: in the browser where the keys DO live, the
    Muse Meta key-saved panel gains an export button that builds a magic link
    to THIS SAME app URL from the SAVED localStorage keys (never re-typed).
@@ -5787,7 +5874,7 @@ function v21PanelAugment(){
   if(document.getElementById("v21export"))return;
   var wrap=document.createElement("div");
   wrap.id="v21export";
-  wrap.innerHTML='<button class="db-btn ghost" id="v21-exportbtn" type="button">📲 Pasar mis llaves a otro navegador</button>'
+  wrap.innerHTML='<button class="db-btn ghost" id="v21-exportbtn" type="button">🔗 Crear enlace para compartir (con llaves)<span class="v21-exportsub">Pasar mis llaves a otro navegador</span></button>'
     +'<div id="v21-exportbox" style="display:none">'
     +'<input id="v21-exportlink" type="text" readonly autocomplete="off">'
     +'<button class="db-btn" id="v21-exportcopy" type="button">Copiar</button>'
@@ -6520,6 +6607,277 @@ try{
 }catch(e){}
 sdGuardMutations();
 sdHookAudio();
+</script>
+<style>
+/* ===== clone-v27 CLEAN FACE (Rodrigo, 2026-12-25: "too much information —
+   just leave Free and Meta and nothing else") =====
+   Everything that is not the tabs, the two doors, the conversation or the
+   input row now lives inside #detalles, a bounded scroller behind ONE
+   discreet "Detalles" button in the door bar. Nothing was deleted: the
+   moved blocks keep their ids, their renderers and their inline-display
+   semantics (the v26 epoch reads those), they are simply re-parented.
+   #detalles mirrors the v20 panel pattern (flex:1 1 auto + min-height:0 +
+   overflow-y:auto + vh-then-dvh max-height twins) so the scroll suite's
+   invariants hold for it exactly as for the panels it now contains. */
+#detalles{display:none;flex:1 1 auto;flex-basis:100%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:max(140px,min(400px,calc(100vh - 400px)));max-height:max(140px,min(400px,calc(100dvh - 400px)));background:#fbf9ff;border:1px dashed #ddd2f2;border-radius:10px;padding:10px 12px;margin-top:6px}
+#detalles.on{display:block}
+@media(max-width:1023px){#detalles{max-height:max(120px,min(380px,calc(100vh - 330px)));max-height:max(120px,min(380px,calc(100dvh - 330px)))}}
+#detalles .v27-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#detalles #riverbtn{margin:8px 0 2px}
+#detalles #riverpanel{margin-top:6px}
+#detalles #doorbpanel{margin-top:8px}
+#detalles #scopenbtn{margin-top:10px}
+.v27-lblrow{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#4c2a7a;margin-top:12px;cursor:pointer;line-height:1.4}
+.v27-lblrow input{width:auto;margin:0;flex:none}
+/* the discreet door itself: small, quiet, at the edge of the door bar */
+#v27detbtn{margin-left:auto;background:transparent;border:1px solid transparent;color:#8a7ca8;font-family:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;cursor:pointer}
+#v27detbtn.on{color:#4c2a7a;border-color:#d5c8f2;background:#fff}
+/* the ONE quiet line the clean face shows when Muse Meta has no key */
+#v27nokey{flex-basis:100%;font-size:12.5px;color:#7a6f92;padding:4px 4px 0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+/* per-answer cost/source labels are OFF the clean face by default; the data
+   stays in the bubble (scorecard + rig read it from the DOM) and the
+   Detalles checkbox "Mostrar costo y fuente en cada respuesta" turns the
+   .v27labels class on the assistant root to bring them back */
+#ov-asistente .lv-badge{display:none}
+#ov-asistente .v7src{display:none}
+#ov-asistente.v27labels .lv-badge{display:inline-block}
+#ov-asistente.v27labels .v7src{display:block}
+/* v27 export rename: the old words survive as the button's small subtitle */
+.v21-exportsub{display:block;font-size:11px;font-weight:600;opacity:.72;margin-top:2px}
+</style>
+<script>
+/* ===== clone-v27: CLEAN FACE + ONE-TAP SHARE =====
+   Rodrigo's order 2026-12-25 16:10 EST, from his photo of the cluttered
+   Muse Meta panel: "This is too much information — remove all, just leave
+   Free and Meta and nothing else. All the information is hidden in the
+   chat. Save the key so when I share it they can use the Meta no problem.
+   Make my idea better."
+   WHAT MOVED (re-parented into #detalles, nothing deleted, every control
+   still works there): the En vivo row (lvdot/lvstate/lvtoggle) + the Fast
+   lane / AI lane counters (#lvmeter-txt), the "Respondido gratis hoy ·
+   Manual" line (#v7cov), the Modo Río button + panel, the whole Muse Meta
+   panel (session/month meters, plan selector, Probar tope, 🧾 Conciliación,
+   gateway fields, key management, export, privacy/cost footnotes,
+   diagnostics), and "📊 Comparar puertas". Caps still enforce and meters
+   still count — their renderers never knew where their nodes live.
+   PER-ANSWER LABELS: hidden by CSS on the clean face; the label DATA stays
+   in each bubble's DOM (the scorecard classifies from it) and one checkbox
+   inside Detalles ("Mostrar costo y fuente en cada respuesta", persisted
+   in ebai_v27_labels) brings them back. That checkbox is the one
+   consistent mechanism — documented here, no long-press magic.
+   ONE-TAP SHARE: when the v21 receiver stored keys from a link fragment
+   on THIS load (its notice flag is still set at parse time) and a Meta
+   key landed, the saved door is set to Muse Meta BEFORE the door bar
+   initializes — the receiver lands on the clean chat with Muse Meta
+   selected and ready, no key panel, no extra taps; the v21 toast stays.
+   HARD LINE HELD: no key is baked into this file — keys still travel only
+   inside link fragments (#fk= / #fm=), exactly as built in v19/v21. */
+(function(){
+"use strict";
+var LBL_LS="ebai_v27_labels";
+function $(id){return document.getElementById(id)}
+
+/* --- one-tap share landing (parse time: must beat the door bar's init,
+   which reads the saved door on DOMContentLoaded) --- */
+try{
+  if(localStorage.getItem("ebai_v21_notice")==="1"&&(localStorage.getItem("ebai_meta_key")||"").trim()){
+    localStorage.setItem("ebai_door","B");
+  }
+}catch(e){}
+
+/* --- per-answer labels: persisted toggle, class on the assistant root --- */
+function v27LabelsApply(){
+  var on=false;try{on=localStorage.getItem(LBL_LS)==="1"}catch(e){}
+  var ov=$("ov-asistente");if(ov)ov.classList.toggle("v27labels",on);
+  var chk=$("v27-labels-chk");if(chk)chk.checked=on;
+}
+
+/* --- the no-key quiet line: only when Muse Meta is the door AND no key --- */
+function v27KeyLine(){
+  var line=$("v27nokey");if(!line)return;
+  var show=false;
+  try{
+    show=(typeof doorGet==="function"&&doorGet()==="B")
+      &&!(typeof metaGetKey==="function"&&(metaGetKey()||"").trim());
+  }catch(e){}
+  line.style.display=show?"block":"none";
+}
+
+/* --- the Detalles door --- */
+function v27DetallesOpen(){var d=$("detalles");return !!(d&&d.classList.contains("on"))}
+function v27SetDetalles(open,focusKey){
+  var d=$("detalles");if(!d)return;
+  d.classList.toggle("on",!!open);
+  d.style.display=open?"block":"none";
+  var b=$("v27detbtn");
+  if(b){b.classList.toggle("on",!!open);b.setAttribute("aria-expanded",open?"true":"false")}
+  if(open&&focusKey){
+    var inp=$("db-key");
+    if(inp){
+      try{inp.scrollIntoView({block:"nearest"})}catch(e){}
+      try{inp.focus()}catch(e){}
+    }
+  }
+}
+
+/* --- restructure: build #detalles and re-parent the clutter into it --- */
+var v27Tries=0;
+function v27Init(){
+  var bar=$("livebar");
+  if(!bar||$("detalles"))return true;
+  var doorbar=$("doorbar"),dp=$("doorbpanel"),rp=$("riverpanel"),rb=$("riverbtn");
+  if(!doorbar||!dp||!rp||!rb){
+    if(++v27Tries<=3)setTimeout(v27Init,300);
+    return false;
+  }
+  var det=document.createElement("div");
+  det.id="detalles";det.style.display="none";
+  /* En vivo row + lane counters, wrapped so they keep their row layout */
+  var live=document.createElement("div");live.className="v27-live";
+  ["lvdot","lvstate","lvtoggle","lvmeter-txt"].forEach(function(id){
+    var el=$(id);if(el)live.appendChild(el);
+  });
+  det.appendChild(live);
+  var cov=$("v7cov");if(cov)det.appendChild(cov);
+  det.appendChild(rb);
+  det.appendChild(rp);
+  det.appendChild(dp);
+  var scb=$("scopenbtn");if(scb)det.appendChild(scb);
+  /* the labels toggle lives at the bottom of Detalles */
+  var row=document.createElement("label");
+  row.className="v27-lblrow";
+  row.innerHTML='<input type="checkbox" id="v27-labels-chk"> Mostrar costo y fuente en cada respuesta';
+  det.appendChild(row);
+  bar.appendChild(det);
+  /* the ONE discreet door, at the edge of the door bar */
+  var btn=document.createElement("button");
+  btn.type="button";btn.id="v27detbtn";btn.textContent="Detalles";
+  btn.setAttribute("aria-expanded","false");
+  btn.addEventListener("click",function(){v27SetDetalles(!v27DetallesOpen(),false)});
+  doorbar.appendChild(btn);
+  /* the no-key quiet line, between the doors and Detalles */
+  var nk=document.createElement("div");
+  nk.id="v27nokey";nk.style.display="none";
+  nk.textContent="Falta tu llave de Meta — toca para agregarla";
+  nk.addEventListener("click",function(){v27SetDetalles(true,true)});
+  bar.insertBefore(nk,det);
+  var chk=$("v27-labels-chk");
+  if(chk)chk.addEventListener("change",function(){
+    try{localStorage.setItem(LBL_LS,chk.checked?"1":"0")}catch(e){}
+    v27LabelsApply();
+  });
+  v27LabelsApply();
+  v27KeyLine();
+  return true;
+}
+/* keep the quiet line truthful across door switches and key saves/wipes:
+   wrap the current heads of both chains (v26/v21 wrappers compose under
+   this one; global lookups at call time pick the chain up) */
+function v27Hook(){
+  if(typeof doorSet==="function"&&!doorSet.__v27){
+    var _ds=doorSet;
+    doorSet=function(){var r=_ds.apply(this,arguments);try{v27KeyLine()}catch(e){}return r};
+    doorSet.__v27=true;
+  }
+  if(typeof metaRenderPanel==="function"&&!metaRenderPanel.__v27){
+    var _mp=metaRenderPanel;
+    metaRenderPanel=function(){var r=_mp.apply(this,arguments);try{v27KeyLine()}catch(e){}return r};
+    metaRenderPanel.__v27=true;
+  }
+}
+function v27Boot(){v27Init();v27Hook()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",v27Boot);
+else v27Boot();
+/* exposed for the v27 suite (and future layers) */
+window.v27SetDetalles=v27SetDetalles;
+window.v27KeyLine=v27KeyLine;
+})();
+</script>
+<script>
+/* ================= v27 PART 2: GUARDRAIL + FLOOR RENDERING =================
+   The matcher side lives in the core (v6AdviceAsk patterns + stage 0c in
+   v6Decide, AW weak tags on the family catch-alls, branches in v6Route).
+   This layer only renders the two honest answers in the Free door. */
+var V27_ADVICE={
+  ES:"En la puerta Free respondo comandos con los datos de tu salón (ventas, agenda, clientes, inventario…). Las ideas y los consejos para vender más son de la puerta Muse Meta.",
+  EN:"In the Free door I answer commands with your salon's data (sales, agenda, clients, inventory…). Ideas and advice to sell more belong to the Muse Meta door.",
+  PT:"Na porta Free eu respondo comandos com os dados do seu salão (vendas, agenda, clientes, estoque…). Ideias e conselhos para vender mais são da porta Muse Meta."
+};
+var V27_ADVICE_NOKEY={
+  ES:" Para usarla necesitas tu llave de Meta — está en Detalles.",
+  EN:" To use it you need your Meta key — it's in Detalles.",
+  PT:" Para usá-la você precisa da sua chave da Meta — ela está em Detalles."
+};
+var V27_CARRY={ES:"Pasarla a Muse Meta →",EN:"Send it to Muse Meta →",PT:"Passar para o Muse Meta →"};
+var V27_FLOOR={
+  ES:"Ese no es un comando que conozco. Puedo responder con los datos de tu salón — prueba uno de estos:",
+  EN:"That's not a command I know. I can answer with your salon's data — try one of these:",
+  PT:"Esse não é um comando que eu conheço. Posso responder com os dados do seu salão — tente um destes:"
+};
+function v27AdviceSay(r){
+  var L=(r&&r.lang)||"ES";
+  var hasKey=false;try{hasKey=!!metaGetKey()}catch(e){}
+  var line=(V27_ADVICE[L]||V27_ADVICE.ES)+(hasKey?"":(V27_ADVICE_NOKEY[L]||V27_ADVICE_NOKEY.ES));
+  botSay(line,"fast",(typeof LV!=="undefined"&&LV)?!!LV.on:false);
+  var log=document.getElementById("chatlog");if(!log)return;
+  var fc=document.createElement("div");fc.className="v6chips";
+  var b=document.createElement("button");b.className="v6fchip";b.id="v27carrychip";
+  b.textContent=V27_CARRY[L]||V27_CARRY.ES;
+  b.addEventListener("click",function(){
+    try{doorSet("B")}catch(e){}
+    var inp=document.getElementById("chatin");
+    if(inp){inp.value=(r&&r.raw)||"";try{sendState()}catch(e){}try{inp.focus()}catch(e){}}
+    /* deliberately NO auto-send: the owner reads it in the Meta door first */
+  });
+  fc.appendChild(b);log.appendChild(fc);
+  if(typeof lvScroll==="function")lvScroll();
+}
+/* "Bare" = a loose keyword mention with NO command structure: no question
+   word, no date slot, no number, no named client/product/service, no open
+   imperative. Only bare inputs get floored; structured paraphrases keep
+   their (usually right) family answer. */
+function v27IsBare(text){
+  var t;try{t=v6EarFix(v6Norm(text))}catch(e){return false}
+  if(!t)return false;
+  if(/\b(que|como|cual|cuales|cuanto|cuanta|cuantos|cuantas|cuando|donde|quien|quienes|what|how|when|where|who|which|why|quanto|quanta|quantos|quantas|qual|quais|quando|onde|quem)\b/.test(t))return false;
+  if(/\d/.test(t))return false;
+  try{if(v6DateSlot(t))return false}catch(e){}
+  try{if(v6FindClient(t)||v6FindProd(t)||v6FindServ(t))return false}catch(e){}
+  if(/^(abre|abrir|muestra|mostra|dime|open|show|ve a|go to)\b/.test(t))return false;
+  return true;
+}
+/* closest registered commands by the same Jaccard the fuzzy pool uses
+   (v6Word returns a {word:1} map — same arithmetic as matcher step 20) */
+function v27Closest(text){
+  var out=[];
+  try{
+    var t=v6EarFix(v6Norm(text));var tset=v6Word(t);var tsize=0,k0;
+    for(k0 in tset)tsize++;
+    if(!tsize)return out;
+    var scored=[];
+    for(var i=0;i<V6POOL_FLAT.length;i++){
+      var pset=v6Word(V6POOL_FLAT[i].norm),inter=0,uni=0,k;
+      for(k in tset){uni++;if(pset[k])inter++}
+      for(k in pset){if(!tset[k])uni++}
+      if(!inter)continue;
+      var sim=uni?inter/uni:0;
+      if(sim>=0.15)scored.push({s:sim,txt:V6POOL_FLAT[i].text});
+    }
+    scored.sort(function(a,b){return b.s-a.s});
+    var seen={};
+    for(var j=0;j<scored.length&&out.length<3;j++){if(!seen[scored[j].txt]){seen[scored[j].txt]=1;out.push(scored[j].txt)}}
+  }catch(e){}
+  return out;
+}
+function v27FloorSay(text,r){
+  var L=(r&&r.lang)||"ES";
+  v6Say({intent:"nomatch",lang:L,text:(V27_FLOOR[L]||V27_FLOOR.ES),follow:v27Closest(text),lane:"fast"});
+}
+/* exposed for the v27 suite */
+window.v27AdviceSay=v27AdviceSay;
+window.v27IsBare=v27IsBare;
+window.v27Closest=v27Closest;
+window.v27FloorSay=v27FloorSay;
 </script>
 
 </body>
