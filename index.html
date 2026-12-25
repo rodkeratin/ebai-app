@@ -6064,6 +6064,464 @@ document.addEventListener("click",function(e){
 });
 </script>
 
+<style>
+/* clone-v26: partial-intent pre-stage chip (Skydive pack, item 2) */
+#sdpre{display:none;margin:6px 16px 0;padding:7px 12px;border-radius:999px;background:#efe9fa;border:1px solid #c9b8f0;color:#4c2a7a;font-size:13px;font-weight:700;align-items:center;gap:8px;font-family:inherit}
+#sdpre.on{display:flex;animation:sdpulse 1.1s ease-in-out infinite}
+#sdpre .sdpre-lock{font-weight:600;color:#7a6f92;font-size:12px}
+@keyframes sdpulse{0%,100%{opacity:1}50%{opacity:.55}}
+</style>
+<script>
+/* ===== clone-v26: SKYDIVE SMOOTHNESS PACK =====
+   Rodrigo's order 2026-12-25 ("do in all apps"); recipe distilled by the
+   Skydive hunt (research_notes/skydive-voice-phone-control-hunt-20261225-1615):
+   ① one persistent warm session, no per-command connect · ② act on partial
+   intent while the owner is still talking · ③ stale-input rejection — queued
+   actions from an earlier screen are dropped, never executed against the new
+   one · ④ freshest state always wins — a newer answer cancels any still-
+   pending older render.
+   HARD RULES UNCHANGED: propose→validate→confirm→execute→undo and NO-PRESS
+   are exactly as before — a partial NEVER executes, saves or sends; writes
+   still wait for the final transcript + the confirm read-back. */
+
+var SD={
+  gen:0,            /* item 4: render generation — every command bumps it */
+  epoch:0,          /* item 3: screen-state epoch — every view/panel change bumps it */
+  epochKey:"",
+  currentCtx:null,  /* ctx of the command executing synchronously right now */
+  pre:null,         /* item 2: the live partial-intent pre-stage, or null */
+  pending:[],       /* item 3+4: stamped in-flight renders (AI-lane thinking bubbles) */
+  aiCtx:null,       /* latest AI-lane ctx (its async clarify fallback checks it) */
+  recRestarts:[],   /* item 1: transient recognition-error restart bookkeeping */
+  audioHooked:false,
+  dropLine:{ES:"Eso era de la pantalla anterior — descartado.",EN:"That was for the previous screen — dropped.",PT:"Isso era da tela anterior — descartado."}
+};
+window.SD=SD;
+
+/* ================= item 3: screen-state epoch ================= */
+function sdViewKey(){
+  function onId(sel){var e=document.querySelector(sel);return e?e.id:"-"}
+  function cls(id,c){var e=document.getElementById(id);return e&&e.classList.contains(c)?"1":"0"}
+  function vis(id){var e=document.getElementById(id);return e&&e.style.display!=="none"?"1":"0"}
+  return [
+    "v:"+onId(".view.on"),
+    "d:"+onId(".dview.on"),
+    "a:"+cls("ov-asistente","on"),
+    "p:"+(cls("pane-cmd","on")==="1"?"cmd":"chat"),
+    "c:"+(typeof V6!=="undefined"&&V6.nav?V6.nav.shown:"-"),
+    "door:"+(typeof doorGet==="function"?doorGet():"-"),
+    "db:"+vis("doorbpanel"),
+    "rv:"+vis("riverpanel"),
+    "sh:"+cls("sheet","on"),
+    "nt:"+cls("ov-notif","on")
+  ].join("|");
+}
+function sdEpochCheck(){
+  var k=sdViewKey();
+  if(k!==SD.epochKey){SD.epochKey=k;SD.epoch++;sdOnEpochChange()}
+  return SD.epoch;
+}
+function sdOnEpochChange(){
+  /* a pre-stage belongs to the screen it was heard on — it dies with it */
+  if(SD.pre&&SD.pre.epoch!==SD.epoch){SD.pre=null;sdHidePreChip()}
+  sdSweepPending();
+}
+/* navigation entry points re-check the epoch synchronously; a MutationObserver
+   (below) catches every other class/style-driven panel change */
+function sdWrapNav(name){
+  var orig=window[name];
+  if(typeof orig!=="function"||orig.__sdWrapped)return;
+  var w=function(){var r=orig.apply(this,arguments);try{sdEpochCheck()}catch(e){}return r};
+  w.__sdWrapped=true;window[name]=w;
+}
+["show","dshow","closeOv","openAsistente","openSheet","closeSheet","openNotif","closeNotif","doorSet","v6ShowCmdView","lvOpenScreen","v6OpenScreen"].forEach(sdWrapNav);
+
+/* ================= items 3+4: pending renders, generation, stale drops ================= */
+function sdIsStale(ctx){return !!ctx&&(ctx.gen<SD.gen||ctx.epoch!==SD.epoch)}
+function sdAnnounceDrop(ctx){
+  if(ctx){if(ctx.announced)return;ctx.announced=true}
+  try{botSay(SD.dropLine[curLang]||SD.dropLine.ES,"fast",false)}catch(e){}
+}
+function sdStampPending(el,ctx,lane){
+  if(!el||!ctx)return;
+  el.setAttribute("data-sdgen",String(ctx.gen));
+  el.setAttribute("data-sdepoch",String(ctx.epoch));
+  SD.pending.push({el:el,ctx:ctx,lane:lane||"ai"});
+}
+function sdSweepPending(){
+  if(!SD.pending.length)return;
+  var keep=[];
+  SD.pending.forEach(function(p){
+    if(!p.el||!p.el.isConnected)return;
+    if(sdIsStale(p.ctx)){
+      var epochStale=p.ctx.epoch!==SD.epoch;
+      try{p.el.remove()}catch(e){}
+      if(epochStale)sdAnnounceDrop(p.ctx);
+      return;
+    }
+    keep.push(p);
+  });
+  SD.pending=keep;
+}
+/* paint guard: a stamped pending bubble whose content is filled AFTER its
+   command was superseded (newer generation) or its screen changed (epoch) is
+   removed in the mutation microtask — before the browser paints it. */
+function sdGuardMutations(){
+  var log=document.getElementById("chatlog");if(!log||log.__sdGuarded)return;log.__sdGuarded=true;
+  var mo=new MutationObserver(function(muts){
+    var seen={};
+    muts.forEach(function(m){
+      var n=m.target;
+      while(n&&n!==log){
+        if(n.getAttribute&&n.getAttribute("data-sdgen")){seen[n.getAttribute("data-sdgen")+":"+n.getAttribute("data-sdepoch")]=n;break}
+        n=n.parentNode;
+      }
+    });
+    Object.keys(seen).forEach(function(k){
+      var el=seen[k],rec=null,i;
+      for(i=0;i<SD.pending.length;i++){if(SD.pending[i].el===el){rec=SD.pending[i];break}}
+      if(!rec)return;
+      if(sdIsStale(rec.ctx)){
+        var epochStale=rec.ctx.epoch!==SD.epoch;
+        try{el.remove()}catch(e){}
+        SD.pending=SD.pending.filter(function(p){return p!==rec});
+        if(epochStale)sdAnnounceDrop(rec.ctx);
+        try{lvBargeIn()}catch(e){} /* stop any stale speech the same task started */
+      }else if(!el.querySelector(".lvthink")){
+        /* the pending render completed while still fresh — retire it */
+        SD.pending=SD.pending.filter(function(p){return p!==rec});
+        el.removeAttribute("data-sdgen");el.removeAttribute("data-sdepoch");
+      }
+    });
+  });
+  mo.observe(log,{subtree:true,childList:true,characterData:true});
+}
+/* the two AI exception lanes are the clone's real queued actions: their
+   answers land 900 ms (Door A timer) / a network round-trip (Door B promise)
+   after the command. Stamp their thinking bubbles with the command's ctx. */
+function sdWrapAILane(name){
+  var orig=window[name];
+  if(typeof orig!=="function"||orig.__sdWrapped)return;
+  var w=function(text,ex){
+    var ctx=SD.currentCtx||{gen:SD.gen,epoch:SD.epoch,text:String(text||""),at:Date.now(),synthetic:true};
+    SD.aiCtx=ctx;
+    var log=document.getElementById("chatlog");
+    var before=log?Array.prototype.slice.call(log.children):[];
+    var r=orig.apply(this,arguments);
+    if(log){
+      Array.prototype.forEach.call(log.children,function(ch){
+        if(before.indexOf(ch)<0&&ch.querySelector&&ch.querySelector(".lvthink"))sdStampPending(ch,ctx,name);
+      });
+    }
+    return r;
+  };
+  w.__sdWrapped=true;window[name]=w;
+}
+sdWrapAILane("lvAILane");sdWrapAILane("metaAILane");
+/* the Door-A lane's last-resort clarify paints a NEW bubble from its timer.
+   Synchronous clarify calls always run inside a command ctx; the timer's
+   call does not — if its ctx is stale by then, the clarify is dropped too. */
+(function(){
+  var orig=window.lvSmartClarify;
+  if(typeof orig!=="function")return;
+  window.lvSmartClarify=function(text,ex,opts){
+    if(!SD.currentCtx&&SD.aiCtx&&sdIsStale(SD.aiCtx)&&Date.now()-(SD.aiCtx.at||0)<10000){
+      var ctx=SD.aiCtx;SD.aiCtx=null;
+      if(ctx.epoch!==SD.epoch)sdAnnounceDrop(ctx);
+      return;
+    }
+    return orig.apply(this,arguments);
+  };
+})();
+/* queued confirmations: a write proposal / plan belongs to the screen state
+   where it was proposed. Confirm after navigating away = stale input: the
+   proposal is discarded and announced, never executed against the new screen. */
+(function(){
+  var _prop=window.v6ProposeWrite;
+  if(typeof _prop==="function"){
+    window.v6ProposeWrite=function(r){
+      var out=_prop.apply(this,arguments);
+      try{if(typeof V6!=="undefined"&&V6.pendingWrite){V6.pendingWrite.sdEpoch=SD.epoch;V6.pendingWrite.sdCtx=SD.currentCtx||{gen:SD.gen,epoch:SD.epoch,at:Date.now()}}}catch(e){}
+      return out;
+    };
+  }
+  var _conf=window.v6ConfirmWrite;
+  if(typeof _conf==="function"){
+    window.v6ConfirmWrite=function(){
+      if(typeof V6!=="undefined"&&V6.pendingWrite&&typeof V6.pendingWrite.sdEpoch==="number"&&V6.pendingWrite.sdEpoch!==SD.epoch){
+        var ctx=V6.pendingWrite.sdCtx;V6.pendingWrite=null;
+        var plans=document.querySelectorAll("#chatlog .v6plan");
+        if(plans.length)plans[plans.length-1].remove();
+        sdAnnounceDrop(ctx||null);
+        return;
+      }
+      return _conf.apply(this,arguments);
+    };
+  }
+  var _lp=window.lvPropose;
+  if(typeof _lp==="function"){
+    window.lvPropose=function(plan,lane){
+      var out=_lp.apply(this,arguments);
+      try{if(typeof LV!=="undefined"&&LV.plan){LV.plan.sdEpoch=SD.epoch;LV.plan.sdCtx=SD.currentCtx||{gen:SD.gen,epoch:SD.epoch,at:Date.now()}}}catch(e){}
+      return out;
+    };
+  }
+  var _lc=window.lvConfirmPlan;
+  if(typeof _lc==="function"){
+    window.lvConfirmPlan=function(id){
+      if(typeof LV!=="undefined"&&LV.plan&&LV.plan.id===id&&typeof LV.plan.sdEpoch==="number"&&LV.plan.sdEpoch!==SD.epoch){
+        var ctx=LV.plan.sdCtx;
+        try{lvDiscardPlan()}catch(e){try{LV.plan=null}catch(e2){}}
+        sdAnnounceDrop(ctx||null);
+        return;
+      }
+      return _lc.apply(this,arguments);
+    };
+  }
+})();
+/* every command entry point: bump the generation, cancel still-pending older
+   renders (item 4), and resolve the partial pre-stage against the final
+   transcript (item 2 — confirmed if the final decides the same, else the
+   pre-stage is discarded). */
+function sdCommandWrap(orig){
+  return function(text,fromVoice){
+    sdEpochCheck();
+    var ctx={gen:++SD.gen,epoch:SD.epoch,text:String(text||""),at:Date.now()};
+    var prev=SD.currentCtx;SD.currentCtx=ctx;
+    sdSweepPending();
+    try{return orig.apply(this,arguments)}
+    finally{
+      SD.currentCtx=prev;
+      if(SD.pre){SD.pre=null;sdHidePreChip()}
+    }
+  };
+}
+(function(){
+  var orig=window.handleUserText;
+  if(typeof orig==="function"){window.handleUserText=sdCommandWrap(orig)}
+  var rv=window.riverOnUserFinal;
+  if(typeof rv==="function"){window.riverOnUserFinal=sdCommandWrap(rv)}
+  var mr=window.mrOnUserFinal;
+  if(typeof mr==="function"){window.mrOnUserFinal=sdCommandWrap(mr)}
+})();
+/* generation stamp on painted answers (rig-visible; item 4 bookkeeping) */
+function sdStampBubble(name){
+  var orig=window[name];
+  if(typeof orig!=="function"||orig.__sdWrapped)return;
+  var w=function(){
+    var log=document.getElementById("chatlog");
+    var before=log?log.children.length:0;
+    var r=orig.apply(this,arguments);
+    try{
+      if(log&&SD.currentCtx){
+        for(var i=before;i<log.children.length;i++)log.children[i].setAttribute("data-sdgen",String(SD.currentCtx.gen));
+      }
+    }catch(e){}
+    return r;
+  };
+  w.__sdWrapped=true;window[name]=w;
+}
+sdStampBubble("botSay");sdStampBubble("v6Say");
+
+/* ================= item 2: act on partial intent =================
+   Unambiguous = the interim ALREADY decides exactly: an exact pool phrase, an
+   exact manual key, or a deterministic rule hit (never the fuzzy path, never
+   the guardrail, never a manual fuzzy match). A pre-stage only SHOWS the
+   matched command chip — and for screen-openers begins the navigation. It
+   NEVER executes a command, a write or a send: writes still need the final
+   transcript + the existing confirm read-back. */
+function sdDecisionOf(text){
+  try{
+    return v6Decide(text,{lang:(typeof curLang!=="undefined"?curLang:"ES"),
+      lastIntent:(typeof V6!=="undefined"?V6.lastIntent:null),
+      pendingPrice:(typeof V6!=="undefined"?V6.pendingPrice:null)});
+  }catch(e){return null}
+}
+function sdKeyOf(r){
+  if(!r)return null;
+  if(r.kind==="open")return "open:"+r.open;
+  if(r.kind==="write"&&r.write)return "write:"+r.write.type+":"+(r.write.servicio||r.write.name||r.write.concept||"");
+  if(r.kind==="answer")return "ans:"+(r.intent||"")+":"+(r.src||"");
+  return null;
+}
+function sdPartialMatch(text){
+  var raw=String(text||"");if(!raw.trim())return null;
+  var t;try{t=v6EarFix(v6Norm(raw))}catch(e){return null}
+  var i,r;
+  for(i=0;i<V6POOL_FLAT.length;i++){
+    if(V6POOL_FLAT[i].norm===t){
+      r=v6ActToResult(V6POOL_FLAT[i].act,(typeof curLang!=="undefined"?curLang:"ES"),{},raw);
+      return {key:sdKeyOf(r),result:r,via:"pool-exact",label:V6POOL_FLAT[i].text};
+    }
+  }
+  if(typeof v7ExactPreset==="function"&&typeof v7Result==="function"){
+    var mp=null;try{mp=v7ExactPreset(raw)}catch(e){}
+    if(mp){r=v7Result(mp,{});return {key:sdKeyOf(r),result:r,via:"manual-exact",label:raw}}
+  }
+  var toks=t.split(" ").filter(function(x){return x});
+  if(toks.length>=3){
+    r=sdDecisionOf(raw);
+    if(r&&(r.kind==="answer"||r.kind==="open"||r.kind==="write")&&r.intent!=="guardrail"&&r.intent!=="manual"&&sdStableRule(t,r)){
+      return {key:sdKeyOf(r),result:r,via:"rule",label:raw};
+    }
+  }
+  return null;
+}
+/* A rule match on a PARTIAL transcript is only staged when the decision
+   cannot still be flipped by the words the owner hasn't said yet. The rig's
+   truncation simulation (qa-rig/firstrun-measure.cjs) showed the two flip
+   classes, and this guard encodes exactly those:
+   1) date-slotted answers (ventas/agenda/gastos por hoy|ayer|semana|mes…):
+      if no slot noun has been HEARD yet, the trailing date word decides —
+      "¿cuánto vendí el…" is vhoy now and vmesp when "mes pasado" lands.
+   2) definition/how-to openers ("qué es…", "what is…"): when complete they
+      belong to the manual layer, but a truncated prefix falls through to a
+      data intent — the prefix match is not the final match. */
+var SD_SLOT_INTENTS={vhoy:1,vayer:1,vsem:1,vmes:1,vmesp:1,vanio:1,ahoy:1,aman:1,asem:1,aayer:1,aprox:1,afecha:1,ghoy:1,gsem:1,gmes:1};
+var SD_SLOT_WORD=/\b(hoy|ayer|manana|semana|mes|ano|pasado|pasada|today|yesterday|tomorrow|week|month|year|ontem|hoje|amanha)\b/;
+var SD_DEF_OPENER=/^(que es|que significa|que quiere decir|como se|como hago|como funciona|what is|what does|o que e|qual e)\b/;
+function sdStableRule(t,r){
+  if(r.kind!=="answer")return true;
+  if(SD_SLOT_INTENTS[r.intent]&&!SD_SLOT_WORD.test(t))return false;
+  if(SD_DEF_OPENER.test(t))return false;
+  return true;
+}
+function sdPreChipEl(){
+  var el=document.getElementById("sdpre");
+  if(el)return el;
+  var anchor=document.getElementById("livetx");
+  if(!anchor||!anchor.parentNode)return null;
+  el=document.createElement("div");el.id="sdpre";
+  anchor.parentNode.insertBefore(el,anchor.nextSibling);
+  return el;
+}
+function sdShowPreChip(m,heard){
+  var el=sdPreChipEl();if(!el)return;
+  el.innerHTML="";
+  var s=document.createElement("span");
+  s.textContent="⚡ "+((m.result&&m.result.kind==="open"&&m.result.text)?m.result.text:(m.label||heard));
+  el.appendChild(s);
+  if(m.result&&m.result.kind==="write"){
+    var lk=document.createElement("span");lk.className="sdpre-lock";
+    lk.textContent="🔒 no se ejecuta hasta el final + tu confirmación";
+    el.appendChild(lk);
+  }
+  el.classList.add("on");
+}
+function sdHidePreChip(){var el=document.getElementById("sdpre");if(el)el.classList.remove("on")}
+function sdOnInterim(text,source){
+  if(!text||!String(text).trim())return;
+  sdEpochCheck();
+  var m=sdPartialMatch(text);
+  if(!m){if(SD.pre){SD.pre=null;sdHidePreChip()}return}
+  if(SD.pre&&SD.pre.key===m.key)return; /* same stage — keep it, no flicker */
+  if(m.result.kind==="open"){
+    /* screen-openers: begin the navigation NOW, while the owner finishes
+       talking. The answer bubble still waits for the final transcript. */
+    try{v6OpenScreen(m.result.open)}catch(e){}
+    sdEpochCheck();
+  }
+  SD.pre={key:m.key,kind:m.result.kind,epoch:SD.epoch,text:String(text),source:source||"",at:Date.now()};
+  sdShowPreChip(m,text);
+}
+SD.partialMatch=sdPartialMatch;SD.decisionOf=sdDecisionOf;SD.keyOf=sdKeyOf;
+SD.onInterim=sdOnInterim;SD.viewKey=sdViewKey;SD.epochCheck=sdEpochCheck;
+
+/* ================= item 1: warm session + barge-in =================
+   The walkie-talkie session already restarts on end while Live is on (v5);
+   v26 hardens the two ways it could still die silently — transient
+   recognition errors that not every browser follows with onend — and wires
+   barge-in to EVERY playback lane (TTS, recorded MP3, both rivers). */
+function sdBargeInAll(){
+  try{lvBargeIn()}catch(e){}
+  try{if(typeof RV!=="undefined"&&RV.live)riverFlush()}catch(e){}
+  try{if(typeof MR!=="undefined"&&(MR.live||MR.ws))mrFlush()}catch(e){}
+}
+function sdChainRec(r,mode){
+  if(!r||r.__sdChained)return;r.__sdChained=true;
+  var _onresult=r.onresult,_onerror=r.onerror,_onend=r.onend;
+  r.onresult=function(ev){
+    try{
+      var interim="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        if(!ev.results[i].isFinal)interim+=ev.results[i][0].transcript;
+      }
+      if(interim)sdOnInterim(interim,mode);
+    }catch(e){}
+    if(_onresult)_onresult(ev);
+  };
+  if(mode!=="live")return;
+  try{r.onspeechstart=function(){sdBargeInAll()}}catch(e){}
+  r.onend=function(){
+    if(r.__sdDead)return; /* a fresher session already replaced this one */
+    if(_onend)_onend();
+  };
+  r.onerror=function(ev){
+    if(_onerror)_onerror(ev);
+    if(typeof LV==="undefined"||!LV.on)return;
+    var err=(ev&&ev.error)||"";
+    if(!/^(no-speech|network|aborted)$/.test(err))return;
+    if(r.__sdDead)return;
+    r.__sdDead=true;
+    var now=Date.now();
+    SD.recRestarts=SD.recRestarts.filter(function(t){return now-t<10000});
+    if(SD.recRestarts.length>=8)return; /* error loop — stop churning */
+    SD.recRestarts.push(now);
+    setTimeout(function(){
+      if(LV.on&&LV.rec===r){LV.rec=null;try{lvStartRec()}catch(e){}}
+    },450);
+  };
+}
+(function(){
+  var _lsr=window.lvStartRec;
+  if(typeof _lsr==="function"){
+    window.lvStartRec=function(){
+      var r=_lsr.apply(this,arguments);
+      try{if(typeof LV!=="undefined"&&LV.rec)sdChainRec(LV.rec,"live")}catch(e){}
+      return r;
+    };
+  }
+  var _ds=window.dictStart;
+  if(typeof _ds==="function"){
+    window.dictStart=function(){
+      sdBargeInAll(); /* dictating over a playing answer stops the answer */
+      var r=_ds.apply(this,arguments);
+      try{if(typeof DCT!=="undefined"&&DCT.rec)sdChainRec(DCT.rec,"dict")}catch(e){}
+      return r;
+    };
+  }
+  var _mt=window.micTap;
+  if(typeof _mt==="function"){
+    window.micTap=function(){sdBargeInAll();return _mt.apply(this,arguments)};
+  }
+  /* watchdog: Live is on but the session object is gone — revive it */
+  setInterval(function(){
+    try{if(typeof LV!=="undefined"&&LV.on&&!LV.rec&&typeof lvStartRec==="function")lvStartRec()}catch(e){}
+  },5000);
+})();
+/* LV.speaking tracks TTS only in v5; mirror the recorded-MP3 element too, so
+   "is an answer playing" is true for every spoken lane */
+function sdHookAudio(){
+  if(SD.audioHooked||typeof V6==="undefined")return;
+  try{
+    var a=v6AudioEl();if(!a||!a.addEventListener)return;
+    SD.audioHooked=true;
+    a.addEventListener("play",function(){LV.speaking=true});
+    a.addEventListener("pause",function(){LV.speaking=false});
+    a.addEventListener("ended",function(){LV.speaking=false});
+  }catch(e){}
+}
+
+/* ================= init ================= */
+SD.epochKey=sdViewKey();SD.epoch=0;
+try{
+  var sdMo=new MutationObserver(function(){sdEpochCheck()});
+  sdMo.observe(document.body,{subtree:true,attributes:true,attributeFilter:["class","style"]});
+}catch(e){}
+sdGuardMutations();
+sdHookAudio();
+</script>
+
 </body>
 
 </html>
