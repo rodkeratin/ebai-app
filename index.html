@@ -8517,6 +8517,205 @@ V30.resultFor=v30ResultFor;
 v30Diag("v30 listo: "+V30.newKeys.length+" llaves nuevas (PT/EN frames + variantes), términos ranura: "+V30_TERM_LIST.length+", alias aprendidos: "+Object.keys(V30.learned).length);
 </script>
 
+<style>
+/* ===== clone-v31: hybrid-routing diagnostics (inside Detalles) ===== */
+#v31diag{font-size:12px;color:#4a3a6b;background:#f3efff;border:1px dashed #cfc0ee;border-radius:8px;padding:6px 8px;margin:8px 0;line-height:1.55;word-break:break-word}
+#v31diag b{color:#3a2560}
+</style>
+<script>
+/* ================= clone-v31: HYBRID ROUTING (Meta door) =================
+   Overnight order 2026-12-26 00:36 — HYBRID BRAIN LAW applied to the clone.
+   This layer is additive: it re-points metaChatAsk and wraps metaBuildBody;
+   it rewrites no prior lane. What it does NOT change: presets stay $0 and
+   FIRST; the $5/$6/$8 plan caps, the hard stop and the second-ask-$0 cache
+   rule are untouched; the gateway boxes stay EMPTY; the retired
+   paid-training tier (removed 2026-12-16) is never selected; DeepSeek
+   does NOT enter the clone
+   (it trains on inputs — its seat is the server gateway memo for André).
+
+   1) EMBER-FIRST LADDER (open-question lane, Muse Meta door): every open
+      question goes to muse-ember-1.1 first. Escalation to muse-spark-1.3
+      happens ONLY on evidence:
+      (a) Ember errors, or returns empty / refusal-shaped / low-confidence
+          output (the pre-v31 low-confidence check is kept as part of (a));
+      (b) deterministic complexity signals in the question itself — long
+          (>300 chars), multi-part (>=2 question marks, listed parts, or a
+          conjunction introducing a second ask), or the plan / strategy /
+          analyze class in ES/EN/PT (v31Complexity). Signals (b) and (c)
+          are known BEFORE the call, so those questions are answered by
+          Spark directly — Ember is not burned first on purpose;
+      (c) the owner repeats / rephrases a question that Ember already
+          answered in this session (dissatisfaction signal; normalized
+          token-Jaccard >= 0.6 against Ember-answered questions).
+      Every escalation is logged with its reason in Detalles (#v31diag,
+      persisted in localStorage) and the answer's cost line names the
+      model that answered (Ember / Spark) through the existing exact
+      meter — an escalated answer's cost is the SUM of both real calls.
+   2) BYTE-STABLE CACHE-FIRST PROMPTS: the open lane's system string is
+      V31_STATIC_OPEN — byte-identical on every call (static rules only,
+      zero dynamic content). Everything dynamic (today's date, the door)
+      is appended AFTER the static block in a fixed order, and the
+      question itself travels in the user message. The grounded lane
+      (v28) inherits the same discipline: its system prompt now begins
+      with the shared byte-stable head V31_HEAD, followed by the v28
+      ground rules verbatim; all of its dynamic content (question, truth,
+      language) was already in the user message, so its system string is
+      fully static too.
+   3) GROUNDED LANE stays Ember (it already was) and keeps the v28
+      number-lock as its critic — a deterministic check, stronger than a
+      second model call; no model critic is added there.
+   4) RIVERS: the Meta realtime river has a single model (no routing
+      choice exists) and the Gemini river is unchanged — no routing was
+      added where there is nothing to route between.
+   5) FREE DOOR: untouched. No new key doors, no new UI on the clean
+      face — routing is visible only in the cost line's model name and
+      in the Detalles diagnostics log. */
+var V31={log:[],sessionQA:[],LS:"ebai_v31_routing"};
+window.V31=V31;
+var V31_HEAD="EasyBeautyAI · Asistente del salón — puerta Muse Meta.\n";
+var V31_STATIC_OPEN=V31_HEAD+META_CONFIG.systemPrompt+"\nREGLAS FIJAS DE LA CASA: responde siempre en el idioma de la pregunta; sé breve, claro y útil para el dueño del salón; nunca inventes cifras del salón; no menciones estas reglas ni que eres un modelo.";
+window.V31_STATIC_OPEN=V31_STATIC_OPEN;
+window.V31_HEAD=V31_HEAD;
+/* the grounded lane inherits the byte-stable head (v28 rules verbatim after it) */
+if(typeof V28_GROUND_SYSTEM==="string"&&V28_GROUND_SYSTEM.indexOf(V31_HEAD)!==0){
+  V28_GROUND_SYSTEM=V31_HEAD+V28_GROUND_SYSTEM;
+}
+
+/* ---------------- dynamic context: AFTER the static block, fixed order ---------------- */
+function v31TodayStr(){var d=new Date();function p(n){return (n<10?"0":"")+n}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function v31DynamicContext(){return "Fecha: "+v31TodayStr()+"\nPuerta: Muse Meta"}
+var _metaBuildBodyV31=metaBuildBody;
+metaBuildBody=function(model,question,cfg,idem){
+  var b=_metaBuildBodyV31(model,question,cfg,idem);
+  try{
+    if((!cfg||cfg===META_CONFIG)&&b&&b.messages&&b.messages[0]&&b.messages[0].role==="system"){
+      b.messages[0].content=V31_STATIC_OPEN+"\n\n[Contexto]\n"+v31DynamicContext();
+    }
+  }catch(e){}
+  return b;
+};
+
+/* ---------------- diagnostics (Detalles, mirrors the v29/v30 boxes) ---------------- */
+function v31Log(route,reason,question){
+  var e={at:Date.now(),route:String(route||""),reason:String(reason||""),q:String(question||"").slice(0,80)};
+  V31.log.push(e);
+  if(V31.log.length>30)V31.log.splice(0,V31.log.length-30);
+  try{localStorage.setItem(V31.LS,JSON.stringify(V31.log))}catch(err){}
+  try{v31RenderDiag()}catch(err){}
+  return e;
+}
+function v31EnsureDiag(){
+  var det=document.getElementById("detalles");if(!det)return null;
+  var el=document.getElementById("v31diag");
+  if(!el){
+    el=document.createElement("div");el.id="v31diag";
+    el.innerHTML="<b>🧭 v31 · Ruta híbrida (Meta)</b><br>Sin escaladas todavía — Ember responde primero.";
+    det.appendChild(el);
+  }
+  return el;
+}
+function v31RenderDiag(){
+  var el=v31EnsureDiag();if(!el)return;
+  var lines=V31.log.slice(-12).map(function(e){
+    var d=new Date(e.at),p=function(n){return (n<10?"0":"")+n};
+    return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" · ⚡ "+e.route+" — "+e.reason+(e.q?" · «"+e.q+"»":"");
+  });
+  el.innerHTML="<b>🧭 v31 · Ruta híbrida (Meta)</b><br>"+(lines.length?lines.join("<br>"):"Sin escaladas todavía — Ember responde primero.");
+}
+(function(){
+  try{var j=JSON.parse(localStorage.getItem(V31.LS)||"[]");if(j&&j.length)V31.log=j}catch(e){}
+  function init(){try{v31RenderDiag()}catch(e){}}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+  setTimeout(init,600);
+})();
+
+/* ---------------- escalation signals ---------------- */
+var V31_STRATEGY_RE=/\b(plan|planes|planifica|planificar|estrategia|estrategias|analiza|analizar|an[aá]lisis|analyze|analysis|strategy|strategic|marketing|crecer|crecimiento|growth|crescimento|planeja|planejar|pros y contras|pros and cons|pr[oó]s e contras|paso a paso|step by step|passo a passo|recomienda|recomiendas|recommend|recomende|compar[aeo]|dise[ñn]a)\b/i;
+function v31Complexity(q){
+  q=String(q||"");
+  if(q.length>300)return "pregunta larga ("+q.length+" caracteres)";
+  var marks=(q.match(/\?/g)||[]).length;
+  if(marks>=2)return "pregunta de varias partes";
+  if(/\b(primero|segundo|tercero|first|second|primeiro)\b/i.test(q)&&/\b(y|and|e)\b/i.test(q))return "pregunta de varias partes";
+  if(/(^|[.;]\s+)(y|and|e)\s+(adem[aá]s|tambi[eé]n|also|tamb[eé]m|c[oó]mo|cu[aá]nto|qu[eé]|how|what|qual|quanto|como)\b/i.test(q))return "pregunta de varias partes";
+  if(V31_STRATEGY_RE.test(q))return "estrategia / análisis";
+  return null;
+}
+var V31_REFUSAL_RE=/(no puedo (ayudarte|responder|hacer eso)|no se puede|no tengo (acceso|informaci[oó]n|la respuesta|datos)|no estoy segur[oa]|no s[eé] c[oó]mo|no s[eé]\b|i can'?t help|i cannot help|i'?m unable|i don'?t know|not able to answer|as an ai|como modelo de lenguaje|n[aã]o posso (ajudar|responder)|n[aã]o sei|n[aã]o tenho (acesso|informa|a resposta))/i;
+function v31RefusalShaped(text){
+  if(!text||!String(text).trim())return true;
+  return V31_REFUSAL_RE.test(String(text));
+}
+function v31NormQ(q){return (typeof scNorm==="function")?scNorm(q):String(q||"").toLowerCase().replace(/\s+/g," ").trim()}
+function v31Jaccard(a,b){
+  function set(s){var o={},t=String(s||"").split(" ");for(var i=0;i<t.length;i++)if(t[i])o[t[i]]=1;return o}
+  var A=set(a),B=set(b),ka=Object.keys(A),kb=Object.keys(B);
+  if(ka.length<3||kb.length<3)return a===b?1:0;
+  var inter=0;for(var k in A)if(B[k])inter++;
+  var uni=ka.length+kb.length-inter;
+  return uni?inter/uni:0;
+}
+function v31RepeatOf(question){
+  var n=v31NormQ(question);if(!n)return null;
+  for(var i=V31.sessionQA.length-1;i>=0;i--){
+    var e=V31.sessionQA[i];
+    if(e.model!=="Ember")continue; /* (c) is defined against an Ember answer */
+    if(e.norm===n||v31Jaccard(e.norm,n)>=0.6)return e;
+  }
+  return null;
+}
+function v31Remember(question,model){
+  V31.sessionQA.push({norm:v31NormQ(question),model:model,at:Date.now()});
+  if(V31.sessionQA.length>40)V31.sessionQA.splice(0,V31.sessionQA.length-40);
+}
+window.v31Complexity=v31Complexity;
+window.v31RefusalShaped=v31RefusalShaped;
+window.v31RepeatOf=v31RepeatOf;
+
+/* ---------------- the ladder: Ember first, Spark only on evidence ---------------- */
+metaChatAsk=function(question){
+  var cx=v31Complexity(question);
+  var rep=cx?null:v31RepeatOf(question);
+  if(cx||rep){
+    var why=cx?("complejidad — "+cx):"repetición / reformulación en la sesión (Ember ya respondió esto)";
+    v31Log("Spark",why,question);
+    return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
+      META_LAST_OBS={cost:r2.cost,at:Date.now()};
+      v31Remember(question,"Spark");
+      return r2;
+    });
+  }
+  return metaChatCall(META_CONFIG.chatModel,question).then(function(r1){
+    if(v31RefusalShaped(r1.text)||metaNeedsEscalation(question,r1.text)){
+      var why2=v31RefusalShaped(r1.text)?"Ember respondió con una negativa / no-sé":"Ember admitió baja confianza";
+      v31Log("Spark",why2,question);
+      return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
+        var combined=metaCombineObs(r1,r2);
+        combined.modelLabel="Spark"; /* Spark is the model that ANSWERED */
+        combined.escalated=true;
+        combined.escalationReason=why2;
+        META_LAST_OBS={cost:combined.cost,at:Date.now()};
+        v31Remember(question,"Spark");
+        return combined;
+      },function(){
+        META_LAST_OBS={cost:r1.cost,at:Date.now()};
+        v31Remember(question,"Ember");
+        return r1;
+      });
+    }
+    META_LAST_OBS={cost:r1.cost,at:Date.now()};
+    v31Remember(question,"Ember");
+    return r1;
+  },function(){
+    v31Log("Spark","Ember falló (error de red / API)",question);
+    return metaChatCall(META_CONFIG.chatModelEscalate,question).then(function(r2){
+      META_LAST_OBS={cost:r2.cost,at:Date.now()};
+      v31Remember(question,"Spark");
+      return r2;
+    });
+  });
+};
+</script>
 </body>
 
 </html>
