@@ -7509,6 +7509,1014 @@ window.v29PlaybackEnded=v29PlaybackEnded;
 window.v29Stamp=v29Stamp;
 </script>
 
+<style>
+/* ===== clone-v30: did-you-mean chip + diagnostics ===== */
+#v30diag{font-size:12px;color:#4a3a6b;background:#f3efff;border:1px dashed #cfc0ee;border-radius:8px;padding:6px 8px;margin:8px 0;line-height:1.55;word-break:break-word}
+#v30diag b{color:#3a2560}
+.v30sug{margin:2px 0 10px 2px}
+.v30sugchip{border:1.5px solid #6d28d9;background:#f3efff;color:#4c2a7a;border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit}
+.v30sugchip:active{background:#e7dbfc}
+</style>
+<script>
+/* ================= clone-v30: DE-MIX + PHONETIC + N-BEST =================
+   Rodrigo's order (2026-12-25 23:51): "Make the English better 100/100,
+   make the Portuguese better, make the Spanish clean better. Don't make
+   it mixed — create new commands. Deep hunt. Make my idea better."
+   Spec/evidence: ~/workspace/research_notes/clone-voice-100-demix-hunt-
+   20261226-0451/report.md. This layer is additive: it wraps v6Decide,
+   v6Route, v6EarFix and sdChainRec; it rewrites none of them. The 307
+   pool is NOT touched (frozen). All new commands are KEYS appended to
+   existing MAN_PRESETS at load (180 presets before and after).
+
+   1) DE-MIX: the glossary already used clean frames with a Spanish term
+      inside ("what is cierre de caja"). v30 makes the term a real SLOT:
+      definition frames in ES/EN/PT are parsed, the term is resolved
+      against the glossary/FAQ term index (exact -> garble -> phonetic),
+      and native EN/PT term variants (cash closing, fechamento de caixa,
+      master rate, taxa mestra...) are registered as clean commands.
+      Registry audit for true frame-mixing outside the glossary found
+      exactly 2 keys, both the product name "book online" inside a
+      Spanish frame — a slot value, not frame mixing; left as-is.
+   2) GARBLE TABLE: mined from every rig failure file (v22-v29) —
+      heard->canonical pairs (myrma->merma, quenta->cuenta, champu->
+      shampoo...), applied as a normalization stage after v6EarFix.
+      Plus the living loop: an accepted "¿Quisiste decir…?" saves the
+      heard form -> canonical command in localStorage (ebai_v30_aliases).
+   3) N-BEST: Web Speech finals are re-ranked — every alternative is
+      scored through the real matcher; a clearly better alternative
+      replaces alternative[0] before the base handlers see the event.
+   4) DUAL-FORM NUMBERS: number words <-> digits (ES/EN/PT) normalized
+      on BOTH sides inside the v30 stages (veinte == 20 == vinte).
+   5) PHONETIC SECOND STAGE (fallback only, after every existing stage
+      returned no-match): per-language encoders vendored as pure JS from
+      the published rule tables — ES Spanish Metaphone v2 (Mosquera /
+      DATA ANALYTICS 2016, Table II+III, vectors in Table IV), PT-BR
+      metaphoneBR (Ipea, CRAN README rules+examples), EN Double
+      Metaphone (Philips 2000). Phonetic keys generate candidates;
+      token-level Damerau-Levenshtein rescoring (content tokens weigh
+      3x function words) decides; an absolute threshold AND a margin
+      over the runner-up are both required, else the confirm path (6).
+   6) CONFIRM PATH: a clear single candidate below the accept floor is
+      offered as a chip "¿Quisiste decir: <command>?" — never auto-
+      executed. Tap (or sí/yes/sim in Live) executes the canonical
+      command AND learns the alias (2). Writes are never auto-accepted
+      by the phonetic stage; as suggestions they still land on the
+      existing confirm read-back card.
+   7) PT PARITY: ~570 new PT keys generated combinatorially (definition
+      frames x terms, ES->PT cognate translation of how-to keys, verb-
+      form multiplication) and validated OFFLINE against the real
+      matcher — every embedded key routes to its own preset under the
+      standard paths. PT variants/intent goes from ~0.6 to ES parity.
+   8) COLLISION AUDIT: v30CollisionAudit() — phonetic keys of every
+      registered phrase per language; collisions are reported, and the
+      margin rule is the standing resolution (an ambiguous phonetic
+      neighbourhood can suggest, never silently snap).
+   9) CHROME 142 PHRASES: progressive enhancement only — feature-
+      detected, set inside try/catch on the chained recognizer, all
+      errors swallowed; Safari/Firefox no-op. No lifecycle change.
+   10) HONEST CEILING: 100% is the target for the 307 core commands as
+      a frozen regression suite; live first-try 100% for every mouth
+      is not a claim this layer makes — the reject/confirm path is
+      what turns near-misses into task success instead of errors. */
+var V30={diagLog:[],nbestLog:[],phonLog:[],newKeys:[],learned:{},pendingSuggest:null,
+  ACCEPT:0.88,MARGIN:0.05,SUGGEST:0.66,SUGMARGIN:0.04,LS:"ebai_v30_aliases",phrasesSet:0,slotLog:[]};
+window.V30=V30;
+
+/* ---------------- diagnostics (Detalles, mirrors the v29 box) ---------------- */
+function v30Diag(msg){
+  V30.diagLog.push({at:Date.now(),msg:String(msg)});
+  if(V30.diagLog.length>30)V30.diagLog.splice(0,V30.diagLog.length-30);
+  try{v30RenderDiag()}catch(e){}
+}
+function v30EnsureDiag(){
+  var det=document.getElementById("detalles");if(!det)return null;
+  var el=document.getElementById("v30diag");
+  if(!el){
+    el=document.createElement("div");el.id="v30diag";
+    el.innerHTML="<b>🎯 v30 · Oído fonético</b><br>Sin eventos todavía.";
+    det.appendChild(el);
+  }
+  return el;
+}
+function v30RenderDiag(){
+  var el=v30EnsureDiag();if(!el)return;
+  var lines=V30.diagLog.slice(-12).map(function(e){
+    var d=new Date(e.at),p=function(n){return (n<10?"0":"")+n};
+    return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" · "+e.msg;
+  });
+  el.innerHTML="<b>🎯 v30 · Oído fonético</b><br>"+(lines.length?lines.join("<br>"):"Sin eventos todavía.");
+}
+
+/* ---------------- string metrics ---------------- */
+function v30Lev(a,b){
+  a=String(a||"");b=String(b||"");
+  var m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  var prev=[],cur=[],i,j;
+  for(j=0;j<=n;j++)prev[j]=j;
+  for(i=1;i<=m;i++){
+    cur[0]=i;
+    for(j=1;j<=n;j++){
+      var c=a.charAt(i-1)===b.charAt(j-1)?0:1;
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+c);
+    }
+    var t=prev;prev=cur;cur=t;
+  }
+  return prev[n];
+}
+function v30DL(a,b){ /* Damerau-Levenshtein (optimal string alignment) */
+  a=String(a||"");b=String(b||"");
+  var m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  var d=[],i,j;
+  for(i=0;i<=m;i++){d[i]=[i]}
+  for(j=0;j<=n;j++)d[0][j]=j;
+  for(i=1;i<=m;i++){
+    for(j=1;j<=n;j++){
+      var c=a.charAt(i-1)===b.charAt(j-1)?0:1;
+      d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+      if(i>1&&j>1&&a.charAt(i-1)===b.charAt(j-2)&&a.charAt(i-2)===b.charAt(j-1))
+        d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    }
+  }
+  return d[m][n];
+}
+
+/* ---------------- (4) dual-form numbers: words <-> digits ----------------
+   One merged lexicon: a spelling that exists in two of the languages
+   always carries the same value in both (seis=6 ES/PT, tres=3 ES/PT,
+   cinco=5, quinze/quince distinct spellings, same value). 0 and 1 are
+   excluded (un/una/um are articles; "one" is a pronoun) except inside
+   compounds (treinta y uno, vinte e um). Applied to BOTH the input and
+   the registry side inside every v30 stage, so "oxidante veinte",
+   "oxidante 20" and "oxidante vinte" are the same phrase here. */
+var V30_NUMW={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,
+dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,
+dois:2,quatro:4,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100};
+var V30_TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90};
+var V30_UNIT={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,uno:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,um:1,dois:2,tres_:3,quatro:4,cinco_:5,seis_:6,sete:7,oito:8,nove:9};
+function v30NumNorm(s){
+  if(!s)return s;
+  var toks=String(s).replace(/-/g," ").split(/\s+/),out=[],i=0;
+  while(i<toks.length){
+    var tk=toks[i];
+    if(V30_TENS[tk]!=null){
+      /* tens + connector + unit: "treinta y cinco", "vinte e um" */
+      if(i+2<toks.length&&(toks[i+1]==="y"||toks[i+1]==="e")&&V30_UNIT[toks[i+2]]!=null&&V30_UNIT[toks[i+2]]<10){
+        out.push(String(V30_TENS[tk]+V30_UNIT[toks[i+2]]));i+=3;continue;
+      }
+      /* tens + unit: "thirty five", ASR-dropped connector */
+      if(i+1<toks.length&&V30_UNIT[toks[i+1]]!=null&&V30_UNIT[toks[i+1]]<10){
+        out.push(String(V30_TENS[tk]+V30_UNIT[toks[i+1]]));i+=2;continue;
+      }
+    }
+    if(V30_NUMW[tk]!=null){out.push(String(V30_NUMW[tk]));i++;continue}
+    out.push(tk);i++;
+  }
+  return out.join(" ");
+}
+
+/* ---------------- (2) learned garble table (seed) ----------------
+   Mined from qa-rig/work failure files v22-v29 (audio-scored heard-vs-
+   expected pairs) + REPORT-v22's heard-right-routed-wrong list. Pairs
+   already handled by v6EarFix (versus, queratina, balayaje, tazas de
+   comision, cabrado, sierra de caja, deficito, murmur, mustrain,
+   commission in Tier B...) are NOT duplicated here. ANY = safe in any
+   session language (the heard form is not a registry word in any of
+   the three languages); PT = only when the session/input reads PT. */
+var V30_GARBLE_ANY={myrma:"merma",quenta:"cuenta",vinculata:"vinculada",congelata:"congelada",
+commando:"comando",predefinito:"predefinido",petito:"pedido",perrioto:"periodo",perioto:"periodo",
+precipuesto:"presupuesto",proveder:"proveedor",reseda:"receta",tarjeda:"tarjeta",gardeda:"guardada",
+nita:"neta",nida:"neta",neidas:"netas",pequete:"paquete",coniobol:"contable",conteable:"contable",
+depicito:"deposito",mewstream:"muestrame",ceta:"cita",fara:"espera",listed:"lista",ventes:"ventas",
+mechanico:"mecanico",lowstock:"low stock",backbar:"back-bar",champu:"shampoo",cabra:"cobre",
+lace:"enlace",tazas:"tasas"};
+var V30_GARBLE_PT={client:"cliente",cobra:"cobro",ajusta:"ajusto",cria:"crio",linha:"linea"};
+function v30GarbleApply(t,lang){
+  if(!t)return t;
+  lang=String(lang||"").toLowerCase();
+  var map=V30_GARBLE_ANY,k;
+  for(k in map){
+    if(t.indexOf(k)>=0)t=t.replace(new RegExp("\\b"+k+"\\b","g"),map[k]);
+  }
+  /* context rules: "stop bajo" is the ES ear hearing "stock bajo";
+     "support" only means "soporte" next to "ticket" */
+  t=t.replace(/\bstop(?=\s+(bajo|low)\b)/g,"stock");
+  if(/\bticket\b/.test(t))t=t.replace(/\bsupport\b/g,"soporte");
+  t=t.replace(/\bblow\b/g,"blower");
+  if(lang==="pt"){
+    var pm=V30_GARBLE_PT;
+    for(k in pm){
+      if(t.indexOf(k)>=0)t=t.replace(new RegExp("\\b"+k+"\\b","g"),pm[k]);
+    }
+  }
+  return t;
+}
+/* v6EarFix wrapper: original rules first, then the v30 table. Bare
+   calls to v6EarFix (inside v6Decide, v27IsBare, sdPartialMatch)
+   resolve through window, so every stage inherits the table. */
+(function(){
+  var _ef=window.v6EarFix;
+  if(typeof _ef!=="function")return;
+  window.v6EarFix=function(t){
+    var r=_ef(t);
+    try{
+      var lang="ES";
+      try{lang=v6LangOf(r,"ES")}catch(e){}
+      r=v30GarbleApply(r,lang);
+    }catch(e){}
+    return r;
+  };
+})();
+
+/* ---------------- (5) phonetic encoders ----------------
+   ES — Spanish Metaphone v2 (Mosquera; DATA ANALYTICS 2016 Tables II,
+   III and IV). Steps: initial S+consonant gains E; initial PS->Z,
+   BS->S; MB->NB, MP->NP; CH->X, LL->Y; hard-G protection for GUE/GUI;
+   QU->K; CE/CI->SE/SI; GE/GI->XE/XI; C->K; B->V; J->X; H dropped;
+   W->V; then every sibilant folds to Z (Z->S->Z pass); vowels dropped
+   except a word-initial vowel. Verified against all 15 Table IV v2
+   vectors (tests-v30). Input arrives v6Norm'd (no diacritics; ñ has
+   already folded to n on BOTH sides, so keys stay comparable). */
+function v30PhonES(word){
+  var w=String(word||"").toUpperCase().replace(/[^A-ZÑ]/g,"");
+  if(!w)return "";
+  if(/^S[^AEIOU]/.test(w))w="E"+w;               /* scalera -> escalera */
+  w=w.replace(/PS/g,"Z").replace(/BS/g,"S");     /* v2 folds (Table III; medial too: Obscuro -> OZKR, Table IV) */
+  w=w.replace(/MB/g,"NB").replace(/MP/g,"NP");   /* v2 folds: combate=convate=conbate */
+  w=w.replace(/CH/g,"X").replace(/LL/g,"Y").replace(/Ñ/g,"NY");
+  var out="",i=0;
+  function nx(n){return w.charAt(i+n)||""}
+  while(i<w.length){
+    var c=w.charAt(i),d=nx(1);
+    if(c==="Q"){out+="K";i+=(d==="U")?2:1;continue}
+    if(c==="C"){out+=(d==="E"||d==="I")?"Z":"K";i++;continue}
+    if(c==="G"){
+      if(d==="U"&&(nx(2)==="E"||nx(2)==="I")){out+="G";i+=2;continue}  /* GUE/GUI: hard G, U silent */
+      out+=(d==="E"||d==="I")?"X":"G";i++;continue;
+    }
+    if(c==="B"){out+="V";i++;continue}
+    if(c==="J"){out+="X";i++;continue}
+    if(c==="H"){i++;continue}
+    if(c==="W"){out+="V";i++;continue}
+    if(c==="Z"||c==="S"){out+="Z";i++;continue}   /* v2: every sibilant folds to Z */
+    out+=c;i++;
+  }
+  var res="";
+  for(var j=0;j<out.length;j++){
+    var ch=out.charAt(j);
+    if("AEIOU".indexOf(ch)>=0){if(j===0)res+=ch}
+    else res+=ch;
+  }
+  return res;
+}
+/* PT — metaphoneBR (Ipea, CRAN v0.0.5, MIT; README rule list applied
+   in its published order): silent initial H; SCH/LH/NH/CH/SH/PH
+   digraphs; SC by following vowel; QU/GU by following vowel; C/G by
+   following vowel; Q->K, W->V, Z->S; Y->I except word-finally (Maria
+   == Marya, Yara -> Iara, Shirley keeps final Y per the README's own
+   examples); the X of XS drops (EXCELENTE -> ESELENTE); word-final
+   N->M, AO->OM, AES stays; duplicate vowels collapse; duplicate
+   letters collapse except the 1/3 digraph codes. */
+function v30PhonPT(word){
+  var w=String(word||"").toUpperCase().replace(/[^A-ZÇ]/g,"");
+  if(!w)return "";
+  w=w.replace(/^H/,"");
+  w=w.replace(/SCH/g,"X").replace(/LH/g,"1").replace(/NH/g,"3").replace(/CH/g,"X").replace(/SH/g,"X").replace(/PH/g,"F");
+  w=w.replace(/SC([EI])/g,"S$1").replace(/SC([AOU])/g,"SK$1");
+  w=w.replace(/QU([EI])/g,"K$1").replace(/GU([EI])/g,"\u0001$1").replace(/QU/g,"K");
+  w=w.replace(/Ç/g,"S").replace(/C([EI])/g,"S$1").replace(/C/g,"K");
+  w=w.replace(/G([EI])/g,"J$1");
+  w=w.replace(/\u0001/g,"G");   /* the G of GUE/GUI is hard — exempt from G->J ("GUE/GUI already handled") */
+  w=w.replace(/Q/g,"K").replace(/W/g,"V").replace(/Z/g,"S");
+  w=w.replace(/^Y/,"I").replace(/Y(.)/g,function(m,c){return "I"+c});
+  w=w.replace(/XS/g,"S");
+  w=w.replace(/([AEIOU])\1+/g,"$1");
+  w=w.replace(/([^13])\1+/g,"$1");
+  w=w.replace(/N$/,"M").replace(/AO$/,"OM");   /* terminal nasals last, so JOAO -> JOOM keeps its OO */
+  return w;
+}
+</script>
+
+<script>
+/* ================= CLONE v30 — PART 2: EN Double Metaphone ==========
+   Faithful ES5 port of `double-metaphone` 2.0.1 (words project, MIT —
+   the implementation the hunt verified: metaphone 3.0.0 / double-
+   metaphone 2.0.1, 97.3% on the 956-pair standard dataset). Returns
+   [primary, alternate]. Input: one v6Norm'd token, uppercased A-Z. */
+function v30PhonEN(word){
+  var w=String(word||"").toUpperCase().replace(/[^A-Z]/g,"");
+  if(!w)return ["",""];
+  var normalized=w+" ",length=w.length,last=length-1;
+  var isSlavo=/W|K|CZ|WITZ/.test(normalized),isGerm=/^(VAN |VON |SCH)/.test(normalized);
+  var C=normalized.split("");
+  var P="",A="",i=0;
+  function vow(x){return /[AEIOUY]/.test(x||"")}
+  function sl(a,b){return normalized.slice(a,b)}
+  if(/^(GN|KN|PN|WR|PS)/.test(normalized))i++;
+  if(C[0]==="X"){P+="S";A+="S";i++}
+  while(i<length){
+    var prev=C[i-1],next=C[i+1],nn=C[i+2],c=C[i],sub;
+    switch(c){
+    case "A":case "E":case "I":case "O":case "U":case "Y":
+      if(i===0){P+="A";A+="A"}
+      i++;break;
+    case "B":
+      P+="P";A+="P";if(next==="B")i++;i++;break;
+    case "C":
+      if(prev==="A"&&next==="H"&&nn!=="I"&&!vow(C[i-2])&&(nn!=="E"||((sub=sl(i-2,i+4))&&(sub==="BACHER"||sub==="MACHER")))){P+="K";A+="K";i+=2;break}
+      if(i===0&&sl(i+1,i+6)==="AESAR"){P+="S";A+="S";i+=2;break}
+      if(sl(i+1,i+4)==="HIA"){P+="K";A+="K";i+=2;break}
+      if(next==="H"){
+        if(i>0&&nn==="A"&&C[i+3]==="E"){P+="K";A+="X";i+=2;break}
+        if(i===0&&/^CH(IA|EM|OR([^E])|YM|ARAC|ARIS)/.test(normalized)){P+="K";A+="K";i+=2;break}
+        if(isGerm||/ORCHES|ARCHIT|ORCHID/.test(sl(i-2,i+4))||nn==="T"||nn==="S"||((i===0||prev==="A"||prev==="E"||prev==="O"||prev==="U")&&/[ BFHLMNRVW]/.test(nn||""))){P+="K";A+="K"}
+        else if(i===0){P+="X";A+="X"}
+        else if(sl(0,2)==="MC"){P+="K";A+="K"}
+        else{P+="X";A+="K"}
+        i+=2;break;
+      }
+      if(next==="Z"&&sl(i-2,i)!=="WI"){P+="S";A+="X";i+=2;break}
+      if(sl(i+1,i+4)==="CIA"){P+="X";A+="X";i+=3;break}
+      if(next==="C"&&!(i===1&&C[0]==="M")){
+        if((nn==="I"||nn==="E"||nn==="H")&&sl(i+2,i+4)!=="HU"){
+          sub=sl(i-1,i+4);
+          if((i===1&&prev==="A")||sub==="UCCEE"||sub==="UCCES"){P+="KS";A+="KS"}else{P+="X";A+="X"}
+          i+=3;
+        }else{P+="K";A+="K";i+=2}
+        break;
+      }
+      if(next==="G"||next==="K"||next==="Q"){P+="K";A+="K";i+=2;break}
+      if(next==="I"&&(nn==="E"||nn==="O")){P+="S";A+="X";i+=2;break}
+      if(next==="I"||next==="E"||next==="Y"){P+="S";A+="S";i+=2;break}
+      P+="K";A+="K";
+      if(next===" "&&(nn==="C"||nn==="G"||nn==="Q")){i+=3;break}
+      i++;break;
+    case "D":
+      if(next==="G"){
+        if(nn==="E"||nn==="I"||nn==="Y"){P+="J";A+="J";i+=3}
+        else{P+="TK";A+="TK";i+=2}
+        break;
+      }
+      if(next==="T"||next==="D"){P+="T";A+="T";i+=2;break}
+      P+="T";A+="T";i++;break;
+    case "F":
+      if(next==="F")i++;
+      i++;P+="F";A+="F";break;
+    case "G":
+      if(next==="H"){
+        if(i>0&&!vow(prev)){P+="K";A+="K";i+=2;break}
+        if(i===0){if(nn==="I"){P+="J";A+="J"}else{P+="K";A+="K"}i+=2;break}
+        if(C[i-2]==="B"||C[i-2]==="H"||C[i-2]==="D"||C[i-3]==="B"||C[i-3]==="H"||C[i-3]==="D"||C[i-4]==="B"||C[i-4]==="H"){i+=2;break}
+        if(i>2&&prev==="U"&&/[CGLRT]/.test(C[i-3]||"")){P+="F";A+="F"}
+        else if(i>0&&prev!=="I"){P+="K";A+="K"}
+        i+=2;break;
+      }
+      if(next==="N"){
+        if(i===1&&vow(C[0])&&!isSlavo){P+="KN";A+="N"}
+        else if(sl(i+2,i+4)!=="EY"&&sl(i+1)!=="Y"&&!isSlavo){P+="N";A+="KN"}
+        else{P+="KN";A+="KN"}
+        i+=2;break;
+      }
+      if(sl(i+1,i+3)==="LI"&&!isSlavo){P+="KL";A+="L";i+=2;break}
+      if(i===0&&/Y[\s\S]|E[BILPRSY]|I[BELN]/.test(sl(1,3))){P+="K";A+="J";i+=2;break}
+      if((sl(i+1,i+3)==="ER"&&prev!=="I"&&prev!=="E"&&!/^[DMR]ANGER/.test(sl(0,6)))||(next==="Y"&&!/[EGIR]/.test(prev||""))){P+="K";A+="J";i+=2;break}
+      if(next==="E"||next==="I"||next==="Y"||((prev==="A"||prev==="O")&&next==="G"&&nn==="I")){
+        if(sl(i+1,i+3)==="ET"||isGerm){P+="K";A+="K"}
+        else{P+="J";A+=(sl(i+1,i+5)==="IER ")?"J":"K"}
+        i+=2;break;
+      }
+      if(next==="G")i++;
+      i++;P+="K";A+="K";break;
+    case "H":
+      if(vow(next)&&(i===0||vow(prev))){P+="H";A+="H";i++}else i++;
+      break;
+    case "J":
+      if(sl(i,i+4)==="JOSE"||sl(0,4)==="SAN "){
+        if(sl(0,4)==="SAN "||(i===0&&C[i+4]===" ")){P+="H";A+="H"}else{P+="J";A+="H"}
+        i++;break;
+      }
+      if(i===0){P+="J";A+="A"}
+      else if(!isSlavo&&(next==="A"||next==="O")&&vow(prev)){P+="J";A+="H"}
+      else if(i===last){P+="J"}
+      else if(prev!=="S"&&prev!=="K"&&prev!=="L"&&!/[LTKSNMBZ]/.test(next||"")){P+="J";A+="J"}
+      else if(next==="J"){i++}
+      i++;break;
+    case "K":
+      if(next==="K")i++;
+      P+="K";A+="K";i++;break;
+    case "L":
+      if(next==="L"){
+        if((i===length-3&&((prev==="A"&&nn==="E")||(prev==="I"&&(nn==="O"||nn==="A"))))||(prev==="A"&&nn==="E"&&(C[last]==="A"||C[last]==="O"||/AS|OS/.test(sl(last-1,length))))){P+="L";i+=2;break}
+        i++;
+      }
+      P+="L";A+="L";i++;break;
+    case "M":
+      if(next==="M"||(prev==="U"&&next==="B"&&(i+1===last||sl(i+2,i+4)==="ER")))i++;
+      i++;P+="M";A+="M";break;
+    case "N":
+      if(next==="N")i++;
+      i++;P+="N";A+="N";break;
+    case "P":
+      if(next==="H"){P+="F";A+="F";i+=2;break}
+      if(next==="P"||next==="B")i++;
+      i++;P+="P";A+="P";break;
+    case "Q":
+      if(next==="Q")i++;
+      i++;P+="K";A+="K";break;
+    case "R":
+      if(i===last&&!isSlavo&&prev==="E"&&C[i-2]==="I"&&C[i-4]!=="M"&&C[i-3]!=="E"&&C[i-3]!=="A"){A+="R"}
+      else{P+="R";A+="R"}
+      if(next==="R")i++;
+      i++;break;
+    case "S":
+      if(next==="L"&&(prev==="I"||prev==="Y")){i++;break}
+      if(i===0&&sl(1,5)==="UGAR"){P+="X";A+="S";i++;break}
+      if(next==="H"){
+        if(/EIM|OEK|OLM|OLZ/.test(sl(i+1,i+5))){P+="S";A+="S"}else{P+="X";A+="X"}
+        i+=2;break;
+      }
+      if(next==="I"&&(nn==="O"||nn==="A")){
+        if(isSlavo){P+="S";A+="S"}else{P+="S";A+="X"}
+        i+=3;break;
+      }
+      if(next==="Z"||(i===0&&(next==="L"||next==="M"||next==="N"||next==="W"))){
+        P+="S";A+="X";
+        if(next==="Z")i++;
+        i++;break;
+      }
+      if(next==="C"){
+        if(nn==="H"){
+          sub=sl(i+3,i+5);
+          if(/E[DMNR]|UY|OO/.test(sub)){
+            if(sub==="ER"||sub==="EN"){P+="X";A+="SK"}else{P+="SK";A+="SK"}
+            i+=3;break;
+          }
+          if(i===0&&!vow(C[3])&&C[3]!=="W"){P+="X";A+="S"}else{P+="X";A+="X"}
+          i+=3;break;
+        }
+        if(nn==="I"||nn==="E"||nn==="Y"){P+="S";A+="S";i+=3;break}
+        P+="SK";A+="SK";i+=3;break;
+      }
+      sub=sl(i-2,i);
+      if(i===last&&(sub==="AI"||sub==="OI")){A+="S"}else{P+="S";A+="S"}
+      if(next==="S")i++;
+      i++;break;
+    case "T":
+      if(next==="I"&&nn==="O"&&C[i+3]==="N"){P+="X";A+="X";i+=3;break}
+      if((next==="I"&&nn==="A")||(next==="C"&&nn==="H")){P+="X";A+="X";i+=3;break}
+      if(next==="H"||(next==="T"&&nn==="H")){
+        if(isGerm||((nn==="O"||nn==="A")&&C[i+3]==="M")){P+="T";A+="T"}else{P+="0";A+="T"}
+        i+=2;break;
+      }
+      if(next==="T"||next==="D")i++;
+      i++;P+="T";A+="T";break;
+    case "V":
+      if(next==="V")i++;
+      P+="F";A+="F";i++;break;
+    case "W":
+      if(next==="R"){P+="R";A+="R";i+=2;break}
+      if(i===0){
+        if(vow(next)){P+="A";A+="F"}
+        else if(next==="H"){P+="A";A+="A"}
+      }
+      if(((prev==="E"||prev==="O")&&next==="S"&&nn==="K"&&(C[i+3]==="I"||C[i+3]==="Y"))||sl(0,3)==="SCH"||(i===last&&vow(prev))){A+="F";i++;break}
+      if(next==="I"&&(nn==="C"||nn==="T")&&C[i+3]==="Z"){P+="TS";A+="FX";i+=4;break}
+      i++;break;
+    case "X":
+      if(!(i===last&&prev==="U"&&(C[i-2]==="A"||C[i-2]==="O"))){P+="KS";A+="KS"}
+      if(next==="C"||next==="X")i++;
+      i++;break;
+    case "Z":
+      if(next==="H"){P+="J";A+="J";i+=2;break}
+      else if((next==="Z"&&(nn==="A"||nn==="I"||nn==="O"))||(isSlavo&&i>0&&prev!=="T")){P+="S";A+="TS"}
+      else{P+="S";A+="S"}
+      if(next==="Z")i++;
+      i++;break;
+    default:
+      i++;break;
+    }
+  }
+  return [P,A];
+}
+V30.phonEN=v30PhonEN;
+</script>
+
+<script>
+/* ================= CLONE v30 — PART 3: machinery ====================
+   (1) slot resolver · (2) learned aliases · (3) n-best · (4) numbers
+   (wired in part 1) · (5) phonetic stage · (6) confirm path ·
+   (7) PT parity appends · (8) collision audit · (9) Chrome phrases. */
+
+/* ---------- (7) registry appends: generated keys (validated offline) */
+var V30_GENKEYS=[[0,"qué significa inicio","es","def-frame"],[0,"definición de inicio","es","def-frame"],[0,"qué quiere decir inicio","es","def-frame"],[0,"o que é inicio","pt","def-frame"],[0,"o que significa inicio","pt","def-frame"],[0,"significado de inicio","pt","def-frame"],[0,"definição de inicio","pt","def-frame"],[0,"o que quer dizer inicio","pt","def-frame"],[9,"qué significa monitor","es","def-frame"],[9,"definición de monitor","es","def-frame"],[9,"qué quiere decir monitor","es","def-frame"],[9,"o que é monitor","pt","def-frame"],[9,"o que significa monitor","pt","def-frame"],[9,"significado de monitor","pt","def-frame"],[9,"definição de monitor","pt","def-frame"],[9,"o que quer dizer monitor","pt","def-frame"],[13,"qué es rentabilidad de un servicio","es","def-frame"],[13,"qué significa rentabilidad de un servicio","es","def-frame"],[13,"definición de rentabilidad de un servicio","es","def-frame"],[13,"o que é rentabilidad de un servicio","pt","def-frame"],[13,"o que significa rentabilidad de un servicio","pt","def-frame"],[13,"significado de rentabilidad de un servicio","pt","def-frame"],[23,"qué es insumo","es","def-frame"],[23,"qué significa insumo","es","def-frame"],[23,"definición de insumo","es","def-frame"],[23,"qué quiere decir insumo","es","def-frame"],[23,"o que é insumo","pt","def-frame"],[23,"o que significa insumo","pt","def-frame"],[23,"significado de insumo","pt","def-frame"],[23,"definição de insumo","pt","def-frame"],[23,"o que quer dizer insumo","pt","def-frame"],[30,"qué es ficha de cliente","es","def-frame"],[30,"qué significa ficha de cliente","es","def-frame"],[30,"definición de ficha de cliente","es","def-frame"],[30,"o que é ficha de cliente","pt","def-frame"],[30,"o que significa ficha de cliente","pt","def-frame"],[30,"significado de ficha de cliente","pt","def-frame"],[44,"qué es flujo de caja","es","def-frame"],[44,"qué significa flujo de caja","es","def-frame"],[44,"definición de flujo de caja","es","def-frame"],[44,"qué quiere decir flujo de caja","es","def-frame"],[44,"o que é flujo de caja","pt","def-frame"],[44,"o que significa flujo de caja","pt","def-frame"],[44,"significado de flujo de caja","pt","def-frame"],[44,"definição de flujo de caja","pt","def-frame"],[44,"o que quer dizer flujo de caja","pt","def-frame"],[46,"qué es campana","es","def-frame"],[46,"qué significa campana","es","def-frame"],[46,"definición de campana","es","def-frame"],[46,"qué quiere decir campana","es","def-frame"],[46,"o que é campana","pt","def-frame"],[46,"o que significa campana","pt","def-frame"],[46,"significado de campana","pt","def-frame"],[46,"definição de campana","pt","def-frame"],[46,"o que quer dizer campana","pt","def-frame"],[49,"qué significa storefront","es","def-frame"],[49,"definición de storefront","es","def-frame"],[49,"qué quiere decir storefront","es","def-frame"],[49,"o que é storefront","pt","def-frame"],[49,"o que significa storefront","pt","def-frame"],[49,"significado de storefront","pt","def-frame"],[49,"definição de storefront","pt","def-frame"],[49,"o que quer dizer storefront","pt","def-frame"],[54,"qué quiere decir aa","es","def-frame"],[54,"significado de aa","pt","def-frame"],[54,"definição de aa","pt","def-frame"],[54,"o que quer dizer aa","pt","def-frame"],[55,"qué es back bar","es","def-frame"],[55,"qué significa back bar","es","def-frame"],[55,"definición de back bar","es","def-frame"],[55,"qué quiere decir back bar","es","def-frame"],[55,"o que é back bar","pt","def-frame"],[55,"o que significa back bar","pt","def-frame"],[55,"significado de back bar","pt","def-frame"],[55,"definição de back bar","pt","def-frame"],[55,"o que quer dizer back bar","pt","def-frame"],[55,"qué quiere decir back-bar","es","def-frame"],[55,"significado de back-bar","pt","def-frame"],[55,"definição de back-bar","pt","def-frame"],[55,"o que quer dizer back-bar","pt","def-frame"],[56,"significado de borrador de pedido","pt","def-frame"],[56,"o que é rascunho de pedido","pt","def-frame"],[56,"o que significa rascunho de pedido","pt","def-frame"],[56,"significado de rascunho de pedido","pt","def-frame"],[56,"definição de rascunho de pedido","pt","def-frame"],[56,"o que quer dizer rascunho de pedido","pt","def-frame"],[57,"qué quiere decir capacidad del paquete","es","def-frame"],[57,"significado de capacidad del paquete","pt","def-frame"],[57,"definição de capacidad del paquete","pt","def-frame"],[57,"o que quer dizer capacidad del paquete","pt","def-frame"],[57,"o que é capacidade do pacote","pt","def-frame"],[57,"o que significa capacidade do pacote","pt","def-frame"],[57,"significado de capacidade do pacote","pt","def-frame"],[57,"definição de capacidade do pacote","pt","def-frame"],[57,"o que quer dizer capacidade do pacote","pt","def-frame"],[58,"significado de cierre de caja","pt","def-frame"],[58,"what is cash closing","en","def-frame"],[58,"what does cash closing mean","en","def-frame"],[58,"define cash closing","en","def-frame"],[58,"what is the meaning of cash closing","en","def-frame"],[58,"o que é fechamento de caixa","pt","def-frame"],[58,"o que significa fechamento de caixa","pt","def-frame"],[58,"significado de fechamento de caixa","pt","def-frame"],[58,"definição de fechamento de caixa","pt","def-frame"],[58,"o que quer dizer fechamento de caixa","pt","def-frame"],[59,"qué quiere decir cita vinculada","es","def-frame"],[59,"significado de cita vinculada","pt","def-frame"],[59,"definição de cita vinculada","pt","def-frame"],[59,"o que quer dizer cita vinculada","pt","def-frame"],[60,"qué quiere decir cobrado","es","def-frame"],[60,"significado de cobrado","pt","def-frame"],[60,"definição de cobrado","pt","def-frame"],[60,"o que quer dizer cobrado","pt","def-frame"],[61,"qué quiere decir cobros y pendientes","es","def-frame"],[61,"significado de cobros y pendientes","pt","def-frame"],[61,"definição de cobros y pendientes","pt","def-frame"],[61,"o que quer dizer cobros y pendientes","pt","def-frame"],[61,"o que é cobrancas e pendencias","pt","def-frame"],[61,"o que significa cobrancas e pendencias","pt","def-frame"],[61,"significado de cobrancas e pendencias","pt","def-frame"],[61,"definição de cobrancas e pendencias","pt","def-frame"],[61,"o que quer dizer cobrancas e pendencias","pt","def-frame"],[62,"qué quiere decir comando predefinido","es","def-frame"],[62,"significado de comando predefinido","pt","def-frame"],[62,"definição de comando predefinido","pt","def-frame"],[62,"o que quer dizer comando predefinido","pt","def-frame"],[62,"what is preset command","en","def-frame"],[62,"what does preset command mean","en","def-frame"],[62,"define preset command","en","def-frame"],[62,"what is the meaning of preset command","en","def-frame"],[63,"qué quiere decir comision","es","def-frame"],[63,"significado de comision","pt","def-frame"],[63,"definição de comision","pt","def-frame"],[63,"o que quer dizer comision","pt","def-frame"],[63,"what is commission","en","def-frame"],[63,"what does commission mean","en","def-frame"],[63,"define commission","en","def-frame"],[63,"what is the meaning of commission","en","def-frame"],[63,"o que é comissao","pt","def-frame"],[63,"o que significa comissao","pt","def-frame"],[63,"significado de comissao","pt","def-frame"],[63,"definição de comissao","pt","def-frame"],[63,"o que quer dizer comissao","pt","def-frame"],[64,"qué quiere decir comision congelada","es","def-frame"],[64,"significado de comision congelada","pt","def-frame"],[64,"definição de comision congelada","pt","def-frame"],[64,"o que quer dizer comision congelada","pt","def-frame"],[65,"qué quiere decir cuenta contable","es","def-frame"],[65,"significado de cuenta contable","pt","def-frame"],[65,"definição de cuenta contable","pt","def-frame"],[65,"o que quer dizer cuenta contable","pt","def-frame"],[65,"o que é conta contabil","pt","def-frame"],[65,"o que significa conta contabil","pt","def-frame"],[65,"significado de conta contabil","pt","def-frame"],[65,"definição de conta contabil","pt","def-frame"],[65,"o que quer dizer conta contabil","pt","def-frame"],[66,"qué quiere decir deposito","es","def-frame"],[66,"significado de deposito","pt","def-frame"],[66,"definição de deposito","pt","def-frame"],[66,"o que quer dizer deposito","pt","def-frame"],[66,"qué es sena","es","def-frame"],[66,"qué significa sena","es","def-frame"],[66,"definición de sena","es","def-frame"],[66,"qué quiere decir sena","es","def-frame"],[66,"o que é sena","pt","def-frame"],[66,"o que significa sena","pt","def-frame"],[66,"significado de sena","pt","def-frame"],[66,"definição de sena","pt","def-frame"],[66,"o que quer dizer sena","pt","def-frame"],[66,"qué es anticipo","es","def-frame"],[66,"qué significa anticipo","es","def-frame"],[66,"definición de anticipo","es","def-frame"],[66,"qué quiere decir anticipo","es","def-frame"],[66,"o que é anticipo","pt","def-frame"],[66,"o que significa anticipo","pt","def-frame"],[66,"significado de anticipo","pt","def-frame"],[66,"definição de anticipo","pt","def-frame"],[66,"o que quer dizer anticipo","pt","def-frame"],[66,"what is deposit","en","def-frame"],[66,"what does deposit mean","en","def-frame"],[66,"define deposit","en","def-frame"],[66,"what is the meaning of deposit","en","def-frame"],[67,"qué quiere decir enviar a real","es","def-frame"],[67,"significado de enviar a real","pt","def-frame"],[67,"definição de enviar a real","pt","def-frame"],[67,"o que quer dizer enviar a real","pt","def-frame"],[68,"qué quiere decir extras de reserva","es","def-frame"],[68,"significado de extras de reserva","pt","def-frame"],[68,"definição de extras de reserva","pt","def-frame"],[68,"o que quer dizer extras de reserva","pt","def-frame"],[68,"what is booking extras","en","def-frame"],[68,"what does booking extras mean","en","def-frame"],[68,"define booking extras","en","def-frame"],[68,"what is the meaning of booking extras","en","def-frame"],[69,"qué es flujo neto","es","def-frame"],[69,"qué significa flujo neto","es","def-frame"],[69,"definición de flujo neto","es","def-frame"],[69,"qué quiere decir flujo neto","es","def-frame"],[69,"o que é flujo neto","pt","def-frame"],[69,"o que significa flujo neto","pt","def-frame"],[69,"significado de flujo neto","pt","def-frame"],[69,"definição de flujo neto","pt","def-frame"],[69,"o que quer dizer flujo neto","pt","def-frame"],[69,"qué quiere decir flujo neto del periodo","es","def-frame"],[69,"significado de flujo neto del periodo","pt","def-frame"],[69,"definição de flujo neto del periodo","pt","def-frame"],[69,"o que quer dizer flujo neto del periodo","pt","def-frame"],[69,"what is net flow","en","def-frame"],[69,"what does net flow mean","en","def-frame"],[69,"define net flow","en","def-frame"],[69,"what is the meaning of net flow","en","def-frame"],[69,"o que é fluxo liquido","pt","def-frame"],[69,"o que significa fluxo liquido","pt","def-frame"],[69,"significado de fluxo liquido","pt","def-frame"],[69,"definição de fluxo liquido","pt","def-frame"],[69,"o que quer dizer fluxo liquido","pt","def-frame"],[70,"qué quiere decir gtin","es","def-frame"],[70,"significado de gtin","pt","def-frame"],[70,"definição de gtin","pt","def-frame"],[70,"o que quer dizer gtin","pt","def-frame"],[70,"qué es codigo de barras","es","def-frame"],[70,"qué significa codigo de barras","es","def-frame"],[70,"definición de codigo de barras","es","def-frame"],[70,"qué quiere decir codigo de barras","es","def-frame"],[70,"o que é codigo de barras","pt","def-frame"],[70,"o que significa codigo de barras","pt","def-frame"],[70,"significado de codigo de barras","pt","def-frame"],[70,"definição de codigo de barras","pt","def-frame"],[70,"o que quer dizer codigo de barras","pt","def-frame"],[70,"what is barcode","en","def-frame"],[70,"what does barcode mean","en","def-frame"],[70,"define barcode","en","def-frame"],[70,"what is the meaning of barcode","en","def-frame"],[71,"significado de lista de espera","pt","def-frame"],[71,"definição de lista de espera","pt","def-frame"],[71,"o que quer dizer lista de espera","pt","def-frame"],[71,"what is waiting list","en","def-frame"],[71,"what does waiting list mean","en","def-frame"],[71,"define waiting list","en","def-frame"],[71,"what is the meaning of waiting list","en","def-frame"],[72,"qué quiere decir margen real","es","def-frame"],[72,"significado de margen real","pt","def-frame"],[72,"definição de margen real","pt","def-frame"],[72,"o que quer dizer margen real","pt","def-frame"],[72,"what is real margin","en","def-frame"],[72,"what does real margin mean","en","def-frame"],[72,"define real margin","en","def-frame"],[72,"what is the meaning of real margin","en","def-frame"],[72,"o que significa margem real","pt","def-frame"],[72,"significado de margem real","pt","def-frame"],[72,"definição de margem real","pt","def-frame"],[72,"o que quer dizer margem real","pt","def-frame"],[73,"qué es servicio mecanico","es","def-frame"],[73,"qué significa servicio mecanico","es","def-frame"],[73,"definición de servicio mecanico","es","def-frame"],[73,"qué quiere decir servicio mecanico","es","def-frame"],[73,"o que é servicio mecanico","pt","def-frame"],[73,"o que significa servicio mecanico","pt","def-frame"],[73,"significado de servicio mecanico","pt","def-frame"],[73,"definição de servicio mecanico","pt","def-frame"],[73,"o que quer dizer servicio mecanico","pt","def-frame"],[73,"qué es servicio quimico","es","def-frame"],[73,"qué significa servicio quimico","es","def-frame"],[73,"definición de servicio quimico","es","def-frame"],[73,"qué quiere decir servicio quimico","es","def-frame"],[73,"o que é servicio quimico","pt","def-frame"],[73,"o que significa servicio quimico","pt","def-frame"],[73,"significado de servicio quimico","pt","def-frame"],[73,"definição de servicio quimico","pt","def-frame"],[73,"o que quer dizer servicio quimico","pt","def-frame"],[73,"qué quiere decir mecanico quimico","es","def-frame"],[73,"significado de mecanico quimico","pt","def-frame"],[73,"definição de mecanico quimico","pt","def-frame"],[73,"o que quer dizer mecanico quimico","pt","def-frame"],[74,"qué quiere decir merma","es","def-frame"],[74,"significado de merma","pt","def-frame"],[74,"definição de merma","pt","def-frame"],[74,"o que quer dizer merma","pt","def-frame"],[74,"what is shrinkage","en","def-frame"],[74,"what does shrinkage mean","en","def-frame"],[74,"define shrinkage","en","def-frame"],[74,"what is the meaning of shrinkage","en","def-frame"],[75,"qué quiere decir meta de ventas","es","def-frame"],[75,"significado de meta de ventas","pt","def-frame"],[75,"definição de meta de ventas","pt","def-frame"],[75,"o que quer dizer meta de ventas","pt","def-frame"],[75,"define sales goal","en","def-frame"],[75,"o que é meta de vendas","pt","def-frame"],[75,"o que significa meta de vendas","pt","def-frame"],[75,"significado de meta de vendas","pt","def-frame"],[75,"definição de meta de vendas","pt","def-frame"],[75,"o que quer dizer meta de vendas","pt","def-frame"],[76,"qué quiere decir meta proporcional","es","def-frame"],[76,"significado de meta proporcional","pt","def-frame"],[76,"definição de meta proporcional","pt","def-frame"],[76,"o que quer dizer meta proporcional","pt","def-frame"],[76,"qué es meta prorrateada","es","def-frame"],[76,"qué significa meta prorrateada","es","def-frame"],[76,"definición de meta prorrateada","es","def-frame"],[76,"qué quiere decir meta prorrateada","es","def-frame"],[76,"o que é meta prorrateada","pt","def-frame"],[76,"o que significa meta prorrateada","pt","def-frame"],[76,"significado de meta prorrateada","pt","def-frame"],[76,"definição de meta prorrateada","pt","def-frame"],[76,"o que quer dizer meta prorrateada","pt","def-frame"],[77,"qué quiere decir muestrame","es","def-frame"],[77,"significado de muestrame","pt","def-frame"],[77,"definição de muestrame","pt","def-frame"],[77,"o que quer dizer muestrame","pt","def-frame"],[78,"qué es no show","es","def-frame"],[78,"qué significa no show","es","def-frame"],[78,"definición de no show","es","def-frame"],[78,"qué quiere decir no show","es","def-frame"],[78,"o que é no show","pt","def-frame"],[78,"o que significa no show","pt","def-frame"],[78,"significado de no show","pt","def-frame"],[78,"definição de no show","pt","def-frame"],[78,"o que quer dizer no show","pt","def-frame"],[78,"qué quiere decir no-show","es","def-frame"],[78,"significado de no-show","pt","def-frame"],[78,"definição de no-show","pt","def-frame"],[78,"o que quer dizer no-show","pt","def-frame"],[79,"qué quiere decir numero de cobro","es","def-frame"],[79,"significado de numero de cobro","pt","def-frame"],[79,"definição de numero de cobro","pt","def-frame"],[79,"o que quer dizer numero de cobro","pt","def-frame"],[79,"o que é numero de cobranca","pt","def-frame"],[79,"o que significa numero de cobranca","pt","def-frame"],[79,"significado de numero de cobranca","pt","def-frame"],[79,"definição de numero de cobranca","pt","def-frame"],[79,"o que quer dizer numero de cobranca","pt","def-frame"],[80,"qué quiere decir precio al publico","es","def-frame"],[80,"significado de precio al publico","pt","def-frame"],[80,"definição de precio al publico","pt","def-frame"],[80,"o que quer dizer precio al publico","pt","def-frame"],[80,"what is retail price","en","def-frame"],[80,"what does retail price mean","en","def-frame"],[80,"define retail price","en","def-frame"],[80,"what is the meaning of retail price","en","def-frame"],[80,"o que é preco ao publico","pt","def-frame"],[80,"o que significa preco ao publico","pt","def-frame"],[80,"significado de preco ao publico","pt","def-frame"],[80,"definição de preco ao publico","pt","def-frame"],[80,"o que quer dizer preco ao publico","pt","def-frame"],[81,"qué quiere decir precio neto","es","def-frame"],[81,"significado de precio neto","pt","def-frame"],[81,"definição de precio neto","pt","def-frame"],[81,"o que quer dizer precio neto","pt","def-frame"],[81,"what is net price","en","def-frame"],[81,"what does net price mean","en","def-frame"],[81,"define net price","en","def-frame"],[81,"what is the meaning of net price","en","def-frame"],[81,"o que significa preco liquido","pt","def-frame"],[81,"significado de preco liquido","pt","def-frame"],[81,"definição de preco liquido","pt","def-frame"],[81,"o que quer dizer preco liquido","pt","def-frame"],[82,"qué quiere decir presupuesto contra real","es","def-frame"],[82,"significado de presupuesto contra real","pt","def-frame"],[82,"definição de presupuesto contra real","pt","def-frame"],[82,"o que quer dizer presupuesto contra real","pt","def-frame"],[83,"qué quiere decir presupuesto","es","def-frame"],[83,"significado de presupuesto","pt","def-frame"],[83,"definição de presupuesto","pt","def-frame"],[83,"o que quer dizer presupuesto","pt","def-frame"],[83,"what is budget","en","def-frame"],[83,"what does budget mean","en","def-frame"],[83,"define budget","en","def-frame"],[83,"what is the meaning of budget","en","def-frame"],[83,"o que é orcamento","pt","def-frame"],[83,"o que significa orcamento","pt","def-frame"],[83,"significado de orcamento","pt","def-frame"],[83,"definição de orcamento","pt","def-frame"],[83,"o que quer dizer orcamento","pt","def-frame"],[84,"qué quiere decir proveedor","es","def-frame"],[84,"significado de proveedor","pt","def-frame"],[84,"definição de proveedor","pt","def-frame"],[84,"o que quer dizer proveedor","pt","def-frame"],[84,"what is supplier","en","def-frame"],[84,"what does supplier mean","en","def-frame"],[84,"define supplier","en","def-frame"],[84,"what is the meaning of supplier","en","def-frame"],[84,"o que é fornecedor","pt","def-frame"],[84,"o que significa fornecedor","pt","def-frame"],[84,"significado de fornecedor","pt","def-frame"],[84,"definição de fornecedor","pt","def-frame"],[84,"o que quer dizer fornecedor","pt","def-frame"],[85,"qué quiere decir real","es","def-frame"],[85,"significado de real","pt","def-frame"],[85,"definição de real","pt","def-frame"],[85,"o que quer dizer real","pt","def-frame"],[86,"qué quiere decir receta","es","def-frame"],[86,"significado de receta","pt","def-frame"],[86,"definição de receta","pt","def-frame"],[86,"o que quer dizer receta","pt","def-frame"],[86,"what is formula","en","def-frame"],[86,"what does formula mean","en","def-frame"],[86,"define formula","en","def-frame"],[86,"what is the meaning of formula","en","def-frame"],[86,"o que é receita","pt","def-frame"],[86,"o que significa receita","pt","def-frame"],[86,"significado de receita","pt","def-frame"],[86,"definição de receita","pt","def-frame"],[86,"o que quer dizer receita","pt","def-frame"],[87,"qué quiere decir renta de silla","es","def-frame"],[87,"significado de renta de silla","pt","def-frame"],[87,"definição de renta de silla","pt","def-frame"],[87,"o que quer dizer renta de silla","pt","def-frame"],[87,"what is chair rental","en","def-frame"],[87,"what does chair rental mean","en","def-frame"],[87,"define chair rental","en","def-frame"],[87,"what is the meaning of chair rental","en","def-frame"],[87,"o que é aluguel de cadeira","pt","def-frame"],[87,"o que significa aluguel de cadeira","pt","def-frame"],[87,"significado de aluguel de cadeira","pt","def-frame"],[87,"definição de aluguel de cadeira","pt","def-frame"],[87,"o que quer dizer aluguel de cadeira","pt","def-frame"],[88,"qué quiere decir reponer en","es","def-frame"],[88,"significado de reponer en","pt","def-frame"],[88,"definição de reponer en","pt","def-frame"],[88,"o que quer dizer reponer en","pt","def-frame"],[89,"qué quiere decir stock bajo","es","def-frame"],[89,"significado de stock bajo","pt","def-frame"],[89,"definição de stock bajo","pt","def-frame"],[89,"o que quer dizer stock bajo","pt","def-frame"],[89,"what is low stock","en","def-frame"],[89,"what does low stock mean","en","def-frame"],[89,"define low stock","en","def-frame"],[89,"what is the meaning of low stock","en","def-frame"],[89,"o que é estoque baixo","pt","def-frame"],[89,"o que significa estoque baixo","pt","def-frame"],[89,"significado de estoque baixo","pt","def-frame"],[89,"definição de estoque baixo","pt","def-frame"],[89,"o que quer dizer estoque baixo","pt","def-frame"],[90,"qué quiere decir tarjeta guardada","es","def-frame"],[90,"significado de tarjeta guardada","pt","def-frame"],[90,"definição de tarjeta guardada","pt","def-frame"],[90,"o que quer dizer tarjeta guardada","pt","def-frame"],[90,"what is card on file","en","def-frame"],[90,"what does card on file mean","en","def-frame"],[90,"define card on file","en","def-frame"],[90,"what is the meaning of card on file","en","def-frame"],[90,"o que é cartao salvo","pt","def-frame"],[90,"o que significa cartao salvo","pt","def-frame"],[90,"significado de cartao salvo","pt","def-frame"],[90,"definição de cartao salvo","pt","def-frame"],[90,"o que quer dizer cartao salvo","pt","def-frame"],[91,"qué quiere decir tasa maestra","es","def-frame"],[91,"significado de tasa maestra","pt","def-frame"],[91,"definição de tasa maestra","pt","def-frame"],[91,"o que quer dizer tasa maestra","pt","def-frame"],[91,"what is master rate","en","def-frame"],[91,"what does master rate mean","en","def-frame"],[91,"define master rate","en","def-frame"],[91,"what is the meaning of master rate","en","def-frame"],[91,"o que significa taxa mestra","pt","def-frame"],[91,"significado de taxa mestra","pt","def-frame"],[92,"qué quiere decir ticket","es","def-frame"],[92,"significado de ticket","pt","def-frame"],[92,"definição de ticket","pt","def-frame"],[92,"o que quer dizer ticket","pt","def-frame"],[93,"significado de ticket de soporte","pt","def-frame"],[93,"definição de ticket de soporte","pt","def-frame"],[93,"what is support ticket","en","def-frame"],[93,"what does support ticket mean","en","def-frame"],[93,"define support ticket","en","def-frame"],[93,"what is the meaning of support ticket","en","def-frame"],[93,"o que significa ticket de suporte","pt","def-frame"],[93,"significado de ticket de suporte","pt","def-frame"],[94,"significado de ticket promedio","pt","def-frame"],[94,"definição de ticket promedio","pt","def-frame"],[94,"what is average ticket","en","def-frame"],[94,"what does average ticket mean","en","def-frame"],[94,"what is the meaning of average ticket","en","def-frame"],[94,"o que significa ticket medio","pt","def-frame"],[94,"significado de ticket medio","pt","def-frame"],[95,"qué quiere decir utilidad bruta","es","def-frame"],[95,"significado de utilidad bruta","pt","def-frame"],[95,"definição de utilidad bruta","pt","def-frame"],[95,"o que quer dizer utilidad bruta","pt","def-frame"],[95,"what is gross profit","en","def-frame"],[95,"what does gross profit mean","en","def-frame"],[95,"define gross profit","en","def-frame"],[95,"what is the meaning of gross profit","en","def-frame"],[95,"o que é lucro bruto","pt","def-frame"],[95,"o que significa lucro bruto","pt","def-frame"],[95,"significado de lucro bruto","pt","def-frame"],[95,"definição de lucro bruto","pt","def-frame"],[95,"o que quer dizer lucro bruto","pt","def-frame"],[96,"qué quiere decir utilidad neta","es","def-frame"],[96,"significado de utilidad neta","pt","def-frame"],[96,"definição de utilidad neta","pt","def-frame"],[96,"o que quer dizer utilidad neta","pt","def-frame"],[96,"what is net profit","en","def-frame"],[96,"what does net profit mean","en","def-frame"],[96,"define net profit","en","def-frame"],[96,"what is the meaning of net profit","en","def-frame"],[96,"o que significa lucro liquido","pt","def-frame"],[96,"significado de lucro liquido","pt","def-frame"],[96,"definição de lucro liquido","pt","def-frame"],[96,"o que quer dizer lucro liquido","pt","def-frame"],[97,"qué quiere decir utilidad operativa","es","def-frame"],[97,"significado de utilidad operativa","pt","def-frame"],[97,"definição de utilidad operativa","pt","def-frame"],[97,"o que quer dizer utilidad operativa","pt","def-frame"],[97,"what is operating profit","en","def-frame"],[97,"what does operating profit mean","en","def-frame"],[97,"define operating profit","en","def-frame"],[97,"what is the meaning of operating profit","en","def-frame"],[97,"o que significa lucro operacional","pt","def-frame"],[97,"significado de lucro operacional","pt","def-frame"],[97,"definição de lucro operacional","pt","def-frame"],[97,"o que quer dizer lucro operacional","pt","def-frame"],[98,"qué quiere decir utilidad operativa vs neta","es","def-frame"],[98,"significado de utilidad operativa vs neta","pt","def-frame"],[98,"definição de utilidad operativa vs neta","pt","def-frame"],[98,"o que quer dizer utilidad operativa vs neta","pt","def-frame"],[99,"qué quiere decir ventas netas","es","def-frame"],[99,"significado de ventas netas","pt","def-frame"],[99,"definição de ventas netas","pt","def-frame"],[99,"o que quer dizer ventas netas","pt","def-frame"],[99,"what is net sales","en","def-frame"],[99,"what does net sales mean","en","def-frame"],[99,"define net sales","en","def-frame"],[99,"what is the meaning of net sales","en","def-frame"],[99,"o que significa vendas liquidas","pt","def-frame"],[99,"significado de vendas liquidas","pt","def-frame"],[99,"definição de vendas liquidas","pt","def-frame"],[99,"o que quer dizer vendas liquidas","pt","def-frame"],[166,"qué significa punto de venta","es","def-frame"],[166,"definición de punto de venta","es","def-frame"],[166,"qué quiere decir punto de venta","es","def-frame"],[166,"o que é punto de venta","pt","def-frame"],[166,"o que significa punto de venta","pt","def-frame"],[166,"significado de punto de venta","pt","def-frame"],[166,"definição de punto de venta","pt","def-frame"],[166,"o que quer dizer punto de venta","pt","def-frame"],[166,"what is point of sale","en","def-frame"],[166,"what does point of sale mean","en","def-frame"],[166,"define point of sale","en","def-frame"],[166,"what is the meaning of point of sale","en","def-frame"],[166,"o que significa ponto de venda","pt","def-frame"],[166,"significado de ponto de venda","pt","def-frame"],[166,"definição de ponto de venda","pt","def-frame"],[166,"o que quer dizer ponto de venda","pt","def-frame"],[167,"qué significa cobranza","es","def-frame"],[167,"definición de cobranza","es","def-frame"],[167,"qué quiere decir cobranza","es","def-frame"],[167,"o que é cobranza","pt","def-frame"],[167,"o que significa cobranza","pt","def-frame"],[167,"significado de cobranza","pt","def-frame"],[167,"definição de cobranza","pt","def-frame"],[167,"o que quer dizer cobranza","pt","def-frame"],[167,"o que significa cobranca","pt","def-frame"],[167,"significado de cobranca","pt","def-frame"],[167,"definição de cobranca","pt","def-frame"],[167,"o que quer dizer cobranca","pt","def-frame"],[168,"qué significa inventario","es","def-frame"],[168,"definición de inventario","es","def-frame"],[168,"qué quiere decir inventario","es","def-frame"],[168,"o que é inventario","pt","def-frame"],[168,"o que significa inventario","pt","def-frame"],[168,"significado de inventario","pt","def-frame"],[168,"definição de inventario","pt","def-frame"],[168,"o que quer dizer inventario","pt","def-frame"],[168,"what is inventory","en","def-frame"],[168,"what does inventory mean","en","def-frame"],[168,"define inventory","en","def-frame"],[168,"what is the meaning of inventory","en","def-frame"],[169,"qué significa catalogo","es","def-frame"],[169,"definición de catalogo","es","def-frame"],[169,"qué quiere decir catalogo","es","def-frame"],[169,"o que é catalogo","pt","def-frame"],[169,"o que significa catalogo","pt","def-frame"],[169,"significado de catalogo","pt","def-frame"],[169,"definição de catalogo","pt","def-frame"],[169,"o que quer dizer catalogo","pt","def-frame"],[169,"what is catalog","en","def-frame"],[169,"what does catalog mean","en","def-frame"],[169,"define catalog","en","def-frame"],[169,"what is the meaning of catalog","en","def-frame"],[170,"qué significa clientes","es","def-frame"],[170,"definición de clientes","es","def-frame"],[170,"qué quiere decir clientes","es","def-frame"],[170,"o que significa clientes","pt","def-frame"],[170,"significado de clientes","pt","def-frame"],[170,"definição de clientes","pt","def-frame"],[170,"o que quer dizer clientes","pt","def-frame"],[170,"what is clients","en","def-frame"],[170,"what does clients mean","en","def-frame"],[170,"define clients","en","def-frame"],[170,"what is the meaning of clients","en","def-frame"],[171,"qué significa agenda","es","def-frame"],[171,"definición de agenda","es","def-frame"],[171,"qué quiere decir agenda","es","def-frame"],[171,"o que é agenda","pt","def-frame"],[171,"o que significa agenda","pt","def-frame"],[171,"significado de agenda","pt","def-frame"],[171,"definição de agenda","pt","def-frame"],[171,"o que quer dizer agenda","pt","def-frame"],[171,"what is schedule","en","def-frame"],[171,"what does schedule mean","en","def-frame"],[171,"define schedule","en","def-frame"],[171,"what is the meaning of schedule","en","def-frame"],[172,"qué significa control de egresos","es","def-frame"],[172,"definición de control de egresos","es","def-frame"],[172,"qué quiere decir control de egresos","es","def-frame"],[172,"o que é control de egresos","pt","def-frame"],[172,"o que significa control de egresos","pt","def-frame"],[172,"significado de control de egresos","pt","def-frame"],[172,"definição de control de egresos","pt","def-frame"],[172,"o que quer dizer control de egresos","pt","def-frame"],[172,"o que é controle de despesas","pt","def-frame"],[172,"o que significa controle de despesas","pt","def-frame"],[172,"significado de controle de despesas","pt","def-frame"],[172,"definição de controle de despesas","pt","def-frame"],[172,"o que quer dizer controle de despesas","pt","def-frame"],[173,"qué significa financiero","es","def-frame"],[173,"definición de financiero","es","def-frame"],[173,"qué quiere decir financiero","es","def-frame"],[173,"o que é financiero","pt","def-frame"],[173,"o que significa financiero","pt","def-frame"],[173,"significado de financiero","pt","def-frame"],[173,"definição de financiero","pt","def-frame"],[173,"o que quer dizer financiero","pt","def-frame"],[173,"what is financial","en","def-frame"],[173,"what does financial mean","en","def-frame"],[173,"define financial","en","def-frame"],[173,"what is the meaning of financial","en","def-frame"],[173,"o que é financeiro","pt","def-frame"],[173,"o que significa financeiro","pt","def-frame"],[173,"significado de financeiro","pt","def-frame"],[173,"definição de financeiro","pt","def-frame"],[173,"o que quer dizer financeiro","pt","def-frame"],[174,"qué significa recordatorios","es","def-frame"],[174,"definición de recordatorios","es","def-frame"],[174,"qué quiere decir recordatorios","es","def-frame"],[174,"o que é recordatorios","pt","def-frame"],[174,"o que significa recordatorios","pt","def-frame"],[174,"significado de recordatorios","pt","def-frame"],[174,"definição de recordatorios","pt","def-frame"],[174,"o que quer dizer recordatorios","pt","def-frame"],[174,"what is reminders","en","def-frame"],[174,"what does reminders mean","en","def-frame"],[174,"define reminders","en","def-frame"],[174,"what is the meaning of reminders","en","def-frame"],[174,"o que é lembretes","pt","def-frame"],[174,"o que significa lembretes","pt","def-frame"],[174,"significado de lembretes","pt","def-frame"],[174,"definição de lembretes","pt","def-frame"],[174,"o que quer dizer lembretes","pt","def-frame"],[175,"qué significa book online","es","def-frame"],[175,"definición de book online","es","def-frame"],[175,"qué quiere decir book online","es","def-frame"],[175,"o que é book online","pt","def-frame"],[175,"o que significa book online","pt","def-frame"],[175,"significado de book online","pt","def-frame"],[175,"definição de book online","pt","def-frame"],[175,"o que quer dizer book online","pt","def-frame"],[176,"qué significa resenas","es","def-frame"],[176,"definición de resenas","es","def-frame"],[176,"qué quiere decir resenas","es","def-frame"],[176,"o que é resenas","pt","def-frame"],[176,"o que significa resenas","pt","def-frame"],[176,"significado de resenas","pt","def-frame"],[176,"definição de resenas","pt","def-frame"],[176,"o que quer dizer resenas","pt","def-frame"],[176,"what is reviews","en","def-frame"],[176,"what does reviews mean","en","def-frame"],[176,"define reviews","en","def-frame"],[176,"what is the meaning of reviews","en","def-frame"],[176,"o que é avaliacoes","pt","def-frame"],[176,"o que significa avaliacoes","pt","def-frame"],[176,"significado de avaliacoes","pt","def-frame"],[176,"definição de avaliacoes","pt","def-frame"],[176,"o que quer dizer avaliacoes","pt","def-frame"],[177,"qué significa distribuidor","es","def-frame"],[177,"definición de distribuidor","es","def-frame"],[177,"qué quiere decir distribuidor","es","def-frame"],[177,"o que é distribuidor","pt","def-frame"],[177,"o que significa distribuidor","pt","def-frame"],[177,"significado de distribuidor","pt","def-frame"],[177,"definição de distribuidor","pt","def-frame"],[177,"o que quer dizer distribuidor","pt","def-frame"],[177,"what is distributor","en","def-frame"],[177,"what does distributor mean","en","def-frame"],[177,"define distributor","en","def-frame"],[177,"what is the meaning of distributor","en","def-frame"],[178,"qué es asistente","es","def-frame"],[178,"qué significa asistente","es","def-frame"],[178,"definición de asistente","es","def-frame"],[178,"qué quiere decir asistente","es","def-frame"],[178,"o que é asistente","pt","def-frame"],[178,"o que significa asistente","pt","def-frame"],[178,"significado de asistente","pt","def-frame"],[178,"definição de asistente","pt","def-frame"],[178,"o que quer dizer asistente","pt","def-frame"],[178,"what is assistant","en","def-frame"],[178,"what does assistant mean","en","def-frame"],[178,"define assistant","en","def-frame"],[178,"what is the meaning of assistant","en","def-frame"],[178,"o que é assistente","pt","def-frame"],[178,"o que significa assistente","pt","def-frame"],[178,"significado de assistente","pt","def-frame"],[178,"definição de assistente","pt","def-frame"],[178,"o que quer dizer assistente","pt","def-frame"],[179,"qué es glosario","es","def-frame"],[179,"qué significa glosario","es","def-frame"],[179,"definición de glosario","es","def-frame"],[179,"qué quiere decir glosario","es","def-frame"],[179,"o que é glosario","pt","def-frame"],[179,"o que significa glosario","pt","def-frame"],[179,"significado de glosario","pt","def-frame"],[179,"definição de glosario","pt","def-frame"],[179,"o que quer dizer glosario","pt","def-frame"],[179,"what is glossary","en","def-frame"],[179,"what does glossary mean","en","def-frame"],[179,"define glossary","en","def-frame"],[179,"what is the meaning of glossary","en","def-frame"],[0,"que vejo ao entrar","pt","pt-cognate"],[0,"tela de inicio","pt","pt-cognate"],[0,"para que serve inicio","pt","pt-cognate"],[1,"como comeco","pt","pt-cognate"],[1,"como comeco a usar a app","pt","pt-cognate"],[1,"primeiros passos","pt","pt-cognate"],[1,"comeca aqui","pt","pt-cognate"],[2,"como escolho um plano","pt","pt-cognate"],[2,"como cadastrar e escolher um plano","pt","pt-cognate"],[2,"registrar meu salon","pt","pt-cognate"],[3,"como inicio sessao","pt","pt-cognate"],[3,"nao se como entrar a primera vez","pt","pt-cognate"],[4,"como subo o logo de meu salon","pt","pt-cognate"],[4,"como subir o logo","pt","pt-cognate"],[4,"como mudo a moeda","pt","pt-cognate"],[4,"como mudo a zona horaria","pt","pt-cognate"],[4,"como coloco o horario do salon","pt","pt-cognate"],[5,"meu perfil","pt","pt-cognate"],[5,"como edito meu perfil","pt","pt-cognate"],[6,"como convido a meu pessoal","pt","pt-cognate"],[6,"como adiciono acesso ao pessoal","pt","pt-cognate"],[6,"como dou acesso a um funcionario","pt","pt-cognate"],[6,"como mudo o rol de um funcionario","pt","pt-cognate"],[6,"acesso do pessoal","pt","pt-cognate"],[6,"como convidar a um membro do pessoal","pt","pt-cognate"],[7,"como cancelo meu assinatura","pt","pt-cognate"],[7,"como vejo meus faturas","pt","pt-cognate"],[7,"como mudo de plano","pt","pt-cognate"],[8,"como coloco o sinal de reserva","pt","pt-cognate"],[9,"para que serve o monitor","pt","pt-cognate"],[9,"como vejo a saude de meu negocio","pt","pt-cognate"],[9,"como revisar a saude de meu negocio em o monitor","pt","pt-cognate"],[10,"como cobrar a um cliente em o ponto de venda","pt","pt-cognate"],[10,"como se faz uma venda","pt","pt-cognate"],[10,"como vendo um servico","pt","pt-cognate"],[11,"como fecho a caixa","pt","pt-cognate"],[11,"como fechar a caixa","pt","pt-cognate"],[11,"como se fecha a caixa","pt","pt-cognate"],[11,"como fechar a caixa do dia","pt","pt-cognate"],[11,"onde fecho a caixa","pt","pt-cognate"],[12,"como mudo um preco","pt","pt-cognate"],[12,"como mudar o preco de um servico","pt","pt-cognate"],[12,"como atualizo um preco em a lista","pt","pt-cognate"],[12,"lista de precos","pt","pt-cognate"],[13,"como vejo a rentabilidade","pt","pt-cognate"],[13,"como se quanto ganha cada servico","pt","pt-cognate"],[14,"como faturo um ticket","pt","pt-cognate"],[14,"como peco um sinal","pt","pt-cognate"],[14,"como pedir um sinal","pt","pt-cognate"],[14,"como solicito um sinal","pt","pt-cognate"],[14,"como devuelvo um sinal","pt","pt-cognate"],[15,"como consulto o inventario","pt","pt-cognate"],[15,"como vejo meu inventario","pt","pt-cognate"],[15,"como revisar o estoque de um produto","pt","pt-cognate"],[16,"como uso o scanner","pt","pt-cognate"],[16,"como escaneio um codigo de barras","pt","pt-cognate"],[16,"como escanear um codigo de barras","pt","pt-cognate"],[17,"como adicionar um produto novo ao inventario","pt","pt-cognate"],[17,"como criar um produto","pt","pt-cognate"],[17,"como adiciono um produto novo","pt","pt-cognate"],[18,"como corrijo o estoque","pt","pt-cognate"],[19,"como registrar uma compra de produtos","pt","pt-cognate"],[19,"como adiciono uma compra","pt","pt-cognate"],[20,"como faco o pedido ao distribuidor","pt","pt-cognate"],[20,"como mando o pedido","pt","pt-cognate"],[21,"como edito um servico","pt","pt-cognate"],[21,"como vejo os servicos","pt","pt-cognate"],[21,"como desativo um servico","pt","pt-cognate"],[21,"como consultar o catalogo","pt","pt-cognate"],[21,"como ver o preco de um servico","pt","pt-cognate"],[21,"como ver a duracao de um servico","pt","pt-cognate"],[22,"como adiciono um servico","pt","pt-cognate"],[22,"como adicionar um servico novo","pt","pt-cognate"],[22,"como criar um servico novo","pt","pt-cognate"],[23,"qual e a diferenca entre produto e insumo","pt","pt-cognate"],[23,"como adiciono um insumo","pt","pt-cognate"],[24,"como criar uma receita para um servico","pt","pt-cognate"],[24,"como faco uma receita","pt","pt-cognate"],[25,"como edito ao pessoal","pt","pt-cognate"],[25,"como vejo o pessoal do salon","pt","pt-cognate"],[25,"como desativo a uma pessoa","pt","pt-cognate"],[26,"como adiciono um funcionario","pt","pt-cognate"],[26,"como adiciono um funcionario ao pessoal","pt","pt-cognate"],[27,"como editar as comissoes do pessoal","pt","pt-cognate"],[28,"como buscar um cliente por nome","pt","pt-cognate"],[28,"como consulto os clientes","pt","pt-cognate"],[28,"como vejo a lista de clientes","pt","pt-cognate"],[29,"como adicionar um cliente novo","pt","pt-cognate"],[29,"como criar um cliente","pt","pt-cognate"],[29,"como registro um cliente","pt","pt-cognate"],[30,"como vejo o historico de um cliente","pt","pt-cognate"],[31,"como vejo a agenda do dia","pt","pt-cognate"],[31,"como ver as compromissos do dia em a agenda","pt","pt-cognate"],[31,"como vejo as compromissos de a semana","pt","pt-cognate"],[32,"como vejo o calendario mensal","pt","pt-cognate"],[33,"como faco uma compromisso","pt","pt-cognate"],[33,"como reservo uma compromisso","pt","pt-cognate"],[34,"como adiciono um gasto","pt","pt-cognate"],[34,"como registrar um despesa novo","pt","pt-cognate"],[34,"como registro um gasto","pt","pt-cognate"],[34,"como adiciono um despesa","pt","pt-cognate"],[35,"como ver o monitor de despesas por categoria","pt","pt-cognate"],[36,"como audito os despesas","pt","pt-cognate"],[36,"como se quem mudo um gasto","pt","pt-cognate"],[37,"como edito a meta","pt","pt-cognate"],[38,"como reviso o orcamento do salon","pt","pt-cognate"],[38,"como edito o orcamento","pt","pt-cognate"],[38,"como editar ou orcamento","pt","pt-cognate"],[39,"como reviso os resultados reais","pt","pt-cognate"],[39,"financeiro real","pt","pt-cognate"],[40,"como comparo o orcamento com o real","pt","pt-cognate"],[40,"como vejo se vou bem contra o orcamento","pt","pt-cognate"],[41,"como comparo com o ano anterior","pt","pt-cognate"],[41,"como vejo o ano anterior","pt","pt-cognate"],[42,"como pagar as comissoes do pessoal","pt","pt-cognate"],[42,"como se pagam as comissoes","pt","pt-cognate"],[43,"como entrego as gorjetas","pt","pt-cognate"],[43,"como pago as gorjetas","pt","pt-cognate"],[44,"como reviso o fluxo de caixa","pt","pt-cognate"],[44,"fluxo de caixa como","pt","pt-cognate"],[45,"como criar um lembrete para um cliente","pt","pt-cognate"],[45,"como reviso os lembretes","pt","pt-cognate"],[45,"como coloco um lembrete","pt","pt-cognate"],[46,"como vejo as notificacoes","pt","pt-cognate"],[46,"para que serve a campanha","pt","pt-cognate"],[46,"a campanha notificacoes","pt","pt-cognate"],[47,"como compartilho meu link de reservas","pt","pt-cognate"],[48,"como coloco o qr de avaliacoes","pt","pt-cognate"],[48,"avaliacoes de google","pt","pt-cognate"],[48,"como peco uma avaliacao","pt","pt-cognate"],[49,"quando chega a loja em linha","pt","pt-cognate"],[49,"posso ter loja em linha","pt","pt-cognate"],[50,"como abro o assistente","pt","pt-cognate"],[50,"como usar o assistente de voz","pt","pt-cognate"],[51,"onde estao os comandos","pt","pt-cognate"],[52,"como uso a voz","pt","pt-cognate"],[52,"como falo em vez de escrever","pt","pt-cognate"],[52,"como dito um comando","pt","pt-cognate"],[53,"como contato a suporte","pt","pt-cognate"],[53,"como reporto um erro","pt","pt-cognate"],[53,"como contatar ao equipe de suporte","pt","pt-cognate"],[61,"que sao cobros e pendencias","pt","pt-cognate"],[68,"que sao os extras de reserva","pt","pt-cognate"],[98,"que diferenca ha entre lucro operacional e liquida","pt","pt-cognate"],[99,"que sao as vendas liquidas","pt","pt-cognate"],[100,"um ticket se fica pendente","pt","pt-cognate"],[100,"ticket fica pendente","pt","pt-cognate"],[100,"ticket em pendente","pt","pt-cognate"],[100,"que faco se um ticket fica pendente","pt","pt-cognate"],[101,"como tiro um cliente duplicado","pt","pt-cognate"],[101,"tenho um cliente dois vezes","pt","pt-cognate"],[102,"a quantidade do inventario esta mal","pt","pt-cognate"],[102,"o inventario nao bate","pt","pt-cognate"],[102,"o estoque nao confere com o prateleira","pt","pt-cognate"],[102,"a quantidade de inventario esta errada","pt","pt-cognate"],[103,"artigos sem preco","pt","pt-cognate"],[103,"um produto tem preco 0","pt","pt-cognate"],[103,"um servico nao tem preco","pt","pt-cognate"],[103,"preco em zero","pt","pt-cognate"],[104,"o avanco do mes se ve baixo","pt","pt-cognate"],[105,"enviar link de pago nao aparece","pt","pt-cognate"],[105,"nao vejo o botao enviar link de pago","pt","pt-cognate"],[105,"nao posso enviar o link de pago","pt","pt-cognate"],[106,"apagar todos os despesas","pt","pt-cognate"],[107,"financeiro real nao confere com meus despesas","pt","pt-cognate"],[107,"o real nao confere com os despesas","pt","pt-cognate"],[107,"os despesas nao conferem com o real","pt","pt-cognate"],[109,"desfazer apos adicionar um produto ou despesa","pt","pt-cognate"],[110,"os datos se foram ao salon errado","pt","pt-cognate"],[110,"salvei algo em outro salon","pt","pt-cognate"],[111,"as sugestoes do assistente mostram coisas de outro salon","pt","pt-cognate"],[111,"o assistente sugere coisas que nao sao minhas","pt","pt-cognate"],[111,"sugestoes de outro salon","pt","pt-cognate"],[112,"as tabelas sao mais largas que a tela","pt","pt-cognate"],[112,"a tabela nao cabe em a tela","pt","pt-cognate"],[112,"as colunas se cortam","pt","pt-cognate"],[113,"a voz nao me entendeu","pt","pt-cognate"],[113,"a voz nao entende","pt","pt-cognate"],[113,"o assistente nao entende meu voz","pt","pt-cognate"],[113,"a voz nao me entende","pt","pt-cognate"],[114,"a voz escreveu mal um nome","pt","pt-cognate"],[114,"a voz colocou mal o nome ou a marca","pt","pt-cognate"],[114,"a voz escreveu mal uma marca","pt","pt-cognate"],[115,"disse salvar e nao se salvo","pt","pt-cognate"],[115,"disse salvar e nao passo nada","pt","pt-cognate"],[115,"nao se salvo o que disse","pt","pt-cognate"],[116,"o assistente respondeu em outro idioma","pt","pt-cognate"],[116,"o assistente responde em ingles","pt","pt-cognate"],[116,"o assistente mudo de idioma","pt","pt-cognate"],[118,"o microfone nao funciona","pt","pt-cognate"],[118,"nao funciona o microfone","pt","pt-cognate"],[119,"o assistente cheio a metade de os datos","pt","pt-cognate"],[119,"faltam datos em o produto que crio o assistente","pt","pt-cognate"],[120,"salvei e o dado nao aparece","pt","pt-cognate"],[120,"salvei algo e nao aparece","pt","pt-cognate"],[120,"nao aparece o que salvei","pt","pt-cognate"],[121,"o preco esta errado","pt","pt-cognate"],[121,"tenho um dado errado em um produto","pt","pt-cognate"],[122,"apaguei algo por erro","pt","pt-cognate"],[122,"que faco se apaguei algo por erro","pt","pt-cognate"],[123,"inicio nao confere com financeiro","pt","pt-cognate"],[124,"a comissao se ve mal","pt","pt-cognate"],[124,"a comissao esta mal calculada","pt","pt-cognate"],[124,"a comissao nao se calcula bem","pt","pt-cognate"],[125,"o cliente reservo e a compromisso nao aparece","pt","pt-cognate"],[125,"a compromisso do cliente nao aparece","pt","pt-cognate"],[127,"dupla reserva a a mesma hora","pt","pt-cognate"],[127,"se duplicou uma reserva a a mesma hora","pt","pt-cognate"],[127,"dois compromissos a a mesma hora","pt","pt-cognate"],[128,"o link de reserva ou o qr nao funciona","pt","pt-cognate"],[128,"o qr nao se escaneia","pt","pt-cognate"],[128,"nao funciona o link de reserva","pt","pt-cognate"],[129,"cancelar dentro de as 24 horas","pt","pt-cognate"],[129,"o cliente quer cancelar dentro de as 24 horas","pt","pt-cognate"],[129,"nao posso cancelar uma compromisso dentro de 24 horas","pt","pt-cognate"],[130,"o cliente de lista de espera nao respondeu","pt","pt-cognate"],[131,"as compromissos saem a uma hora errada","pt","pt-cognate"],[131,"as compromissos tem a hora mal","pt","pt-cognate"],[131,"a hora de as compromissos esta mal","pt","pt-cognate"],[132,"nao posso cobrar com cartao","pt","pt-cognate"],[133,"o ticket nao aparece em o historico","pt","pt-cognate"],[135,"os totais nao conferem","pt","pt-cognate"],[135,"a caixa nao bate","pt","pt-cognate"],[136,"preco 0 nao deixa cobrar","pt","pt-cognate"],[136,"o pos nao cobra um produto sem preco","pt","pt-cognate"],[139,"o scanner nao encontra o produto","pt","pt-cognate"],[139,"o scanner nao le o produto","pt","pt-cognate"],[141,"uma compra se salvo sem data nem fornecedor","pt","pt-cognate"],[141,"a compra nao tem data nem fornecedor","pt","pt-cognate"],[142,"nao posso entrar","pt","pt-cognate"],[143,"a convite ao pessoal nao chegou","pt","pt-cognate"],[143,"a convite diz sem acesso","pt","pt-cognate"],[143,"o pessoal nao recebeu a convite","pt","pt-cognate"],[144,"meu plano venceu","pt","pt-cognate"],[144,"que se bloqueia se meu plano vence","pt","pt-cognate"],[144,"se venceu meu plano","pt","pt-cognate"],[145,"por que o assistente se voltou mais simples","pt","pt-cognate"],[145,"o assistente se voltou mais simples","pt","pt-cognate"],[145,"o assistente responde mais simples","pt","pt-cognate"],[145,"o assistente baixo de nivel","pt","pt-cognate"],[146,"meu lembrete de voz nao se salvo","pt","pt-cognate"],[146,"nao se salvo meu lembrete","pt","pt-cognate"],[147,"o lembrete tocou a uma hora errada","pt","pt-cognate"],[147,"o lembrete chegou a outra hora","pt","pt-cognate"],[147,"o lembrete tocou mal de hora","pt","pt-cognate"],[148,"o aviso de a campanha nao se fecha","pt","pt-cognate"],[148,"a notificacao de a campanha nao se tira","pt","pt-cognate"],[149,"tela em branco ou congelada","pt","pt-cognate"],[149,"a tela esta em branco","pt","pt-cognate"],[149,"a app se congelou","pt","pt-cognate"],[150,"um botao nao faz nada","pt","pt-cognate"],[150,"aperto um botao e nao passa nada","pt","pt-cognate"],[151,"a app funciona lenta","pt","pt-cognate"],[153,"algo mudo e eu nao toquei nada","pt","pt-cognate"],[153,"apareceu um mudo que nao fiz","pt","pt-cognate"],[154,"dois produtos tem o mesmo codigo de barras","pt","pt-cognate"],[154,"ha dois produtos com o mesmo codigo","pt","pt-cognate"],[155,"como coloco o modo escuro","pt","pt-cognate"],[155,"como ativo o modo escuro","pt","pt-cognate"],[156,"crio que vejo datos de outro salon","pt","pt-cognate"],[156,"vejo datos de outro salon","pt","pt-cognate"],[157,"por onde comeco","pt","pt-cognate"],[158,"como vejo quanto ganhei","pt","pt-cognate"],[158,"como se quanto ganhei","pt","pt-cognate"],[160,"como exportar meus datos","pt","pt-cognate"],[160,"como baixo um csv","pt","pt-cognate"],[160,"como baixo meus datos","pt","pt-cognate"],[161,"o assistente pode criar clientes","pt","pt-cognate"],[161,"pode o assistente criar coisas","pt","pt-cognate"],[162,"posso vender em linha","pt","pt-cognate"],[162,"se pode vender em linha","pt","pt-cognate"],[163,"como cancelo uma compromisso","pt","pt-cognate"],[163,"como cancelar uma compromisso","pt","pt-cognate"],[164,"que faco se o assistente nao entende","pt","pt-cognate"],[164,"o assistente nao entende","pt","pt-cognate"],[164,"o assistente nao me entende","pt","pt-cognate"],[165,"onde estao meus lembretes","pt","pt-cognate"],[1,"como configurar mi salon al principio","pt","pt-verbform"],[4,"como configurar los ajustes generales","pt","pt-verbform"],[7,"como mudar meu plano","pt","pt-verbform"],[8,"como configurar los pagos","pt","pt-verbform"],[8,"como cobrar con tarjeta en linea","pt","pt-verbform"],[8,"como configurar la politica de cancelacion","pt","pt-verbform"],[10,"como cobrar una venta","pt","pt-verbform"],[10,"como cobrar mi primera venta","pt","pt-verbform"],[10,"como vender un servicio","pt","pt-verbform"],[10,"como fazer uma venda","pt","pt-verbform"],[10,"como cobrar uma venda","pt","pt-verbform"],[15,"como revisar los productos con stock bajo","pt","pt-verbform"],[17,"como adicionar um produto","pt","pt-verbform"],[18,"como ajustar el stock","pt","pt-verbform"],[18,"como ajustar el inventario a mano","pt","pt-verbform"],[18,"como ajustar o estoque","pt","pt-verbform"],[24,"como criar uma receita","pt","pt-verbform"],[28,"como buscar un cliente","pt","pt-verbform"],[29,"como adicionar um cliente","pt","pt-verbform"],[30,"como ver a ficha de um cliente","pt","pt-verbform"],[33,"como agendar una cita","pt","pt-verbform"],[33,"como agendar um horario","pt","pt-verbform"],[34,"como adicionar uma despesa","pt","pt-verbform"],[37,"como revisar la meta de ventas del mes","pt","pt-verbform"],[38,"como revisar el presupuesto del salon","pt","pt-verbform"],[38,"como fazer o orcamento","pt","pt-verbform"],[39,"como revisar los resultados reales","pt","pt-verbform"],[42,"como pagar las comisiones","pt","pt-verbform"],[42,"como pagar as comissoes","pt","pt-verbform"],[43,"como revisar las propinas por pagar","pt","pt-verbform"],[43,"como pagar las propinas","pt","pt-verbform"],[44,"como revisar el flujo de caja","pt","pt-verbform"],[45,"como revisar los recordatorios","pt","pt-verbform"],[50,"como abrir el asistente","pt","pt-verbform"],[53,"como buscar ayuda en el manual","pt","pt-verbform"],[79,"que es el numero de cobrar","pt","pt-verbform"],[79,"que es numero de cobrar","pt","pt-verbform"],[79,"que significa numero de cobrar","pt","pt-verbform"],[79,"definicion de numero de cobrar","pt","pt-verbform"],[79,"what is numero de cobrar","pt","pt-verbform"],[79,"what does numero de cobrar mean","pt","pt-verbform"],[79,"o que e numero de cobrar","pt","pt-verbform"],[79,"o que significa numero de cobrar","pt","pt-verbform"],[105,"enviar enlace de pagar no aparece","pt","pt-verbform"],[105,"no veo el boton enviar enlace de pagar","pt","pt-verbform"],[105,"no puedo enviar el enlace de pagar","pt","pt-verbform"],[132,"el pagar con tarjeta fallo","pt","pt-verbform"],[133,"se cobrar y el ticket no aparece","pt","pt-verbform"],[134,"como devuelvo un cobrar","pt","pt-verbform"],[137,"como cobrar el no-show con la tarjeta guardada","pt","pt-verbform"],[137,"como cobrar un no-show","pt","pt-verbform"],[138,"el salon pagar y sigue bloqueado","pt","pt-verbform"],[79,"significado de numero de cobrar","pt","pt-verbform"],[79,"definicao de numero de cobrar","pt","pt-verbform"],[79,"o que quer dizer numero de cobrar","pt","pt-verbform"],[90,"o que e cartao salvar","pt","pt-verbform"],[90,"o que significa cartao salvar","pt","pt-verbform"],[90,"significado de cartao salvar","pt","pt-verbform"],[90,"definicao de cartao salvar","pt","pt-verbform"],[90,"o que quer dizer cartao salvar","pt","pt-verbform"],[0,"que ver ao entrar","pt","pt-verbform"],[1,"como comecar","pt","pt-verbform"],[1,"como comecar a usar a app","pt","pt-verbform"],[4,"como mudar a moeda","pt","pt-verbform"],[4,"como mudar a zona horaria","pt","pt-verbform"],[5,"como mudar meu senha em o perfil","pt","pt-verbform"],[6,"como adicionar acesso ao pessoal","pt","pt-verbform"],[6,"como mudar o rol de um funcionario","pt","pt-verbform"],[7,"como ver meus faturas","pt","pt-verbform"],[7,"como mudar de plano","pt","pt-verbform"],[9,"como ver a saude de meu negocio","pt","pt-verbform"],[10,"como vender um servico","pt","pt-verbform"],[11,"onde fechar a caixa","pt","pt-verbform"],[12,"como mudar um preco","pt","pt-verbform"],[13,"como ver a rentabilidade","pt","pt-verbform"],[15,"como revisar os produtos com estoque baixo","pt","pt-verbform"],[17,"como adicionar um produto novo","pt","pt-verbform"],[19,"como adicionar uma compra","pt","pt-verbform"],[20,"como fazer o pedido ao distribuidor","pt","pt-verbform"],[21,"como ver os servicos","pt","pt-verbform"],[22,"como adicionar um servico","pt","pt-verbform"],[23,"como adicionar um insumo","pt","pt-verbform"],[24,"como fazer uma receita","pt","pt-verbform"],[25,"como ver o pessoal do salon","pt","pt-verbform"],[26,"como adicionar um funcionario","pt","pt-verbform"],[26,"como adicionar um funcionario ao pessoal","pt","pt-verbform"],[27,"como ver as comissoes de uma pessoa","pt","pt-verbform"],[28,"como ver a lista de clientes","pt","pt-verbform"],[30,"como ver o historico de um cliente","pt","pt-verbform"],[31,"como ver a agenda do dia","pt","pt-verbform"],[31,"como ver as compromissos de a semana","pt","pt-verbform"],[32,"como ver o calendario mensal","pt","pt-verbform"],[33,"como fazer uma compromisso","pt","pt-verbform"],[34,"como adicionar um gasto","pt","pt-verbform"],[34,"como adicionar um despesa","pt","pt-verbform"],[36,"como se quem mudar um gasto","pt","pt-verbform"],[38,"como revisar o orcamento do salon","pt","pt-verbform"],[39,"como revisar os resultados reais","pt","pt-verbform"],[40,"como ver se vou bem contra o orcamento","pt","pt-verbform"],[41,"como ver o ano anterior","pt","pt-verbform"],[43,"como revisar as gorjetas por pagar","pt","pt-verbform"],[43,"como pagar as gorjetas","pt","pt-verbform"],[44,"como revisar o fluxo de caixa","pt","pt-verbform"],[44,"como ver o fluxo de caixa do salon","pt","pt-verbform"],[45,"como revisar os lembretes","pt","pt-verbform"],[46,"como ver as notificacoes","pt","pt-verbform"],[49,"poder ter loja em linha","pt","pt-verbform"],[49,"quero poder ter loja em linha","pt","pt-verbform"],[49,"preciso poder ter loja em linha","pt","pt-verbform"],[49,"possa ter loja em linha","pt","pt-verbform"],[50,"como abrir o assistente","pt","pt-verbform"],[100,"que fazer se um ticket fica pendente","pt","pt-verbform"],[105,"enviar link de pagar nao aparece","pt","pt-verbform"],[105,"nao ver o botao enviar link de pago","pt","pt-verbform"],[105,"nao poder enviar o link de pago","pt","pt-verbform"],[115,"disse salvar e nao se salvar","pt","pt-verbform"],[115,"nao se salvar o que disse","pt","pt-verbform"],[116,"o assistente mudar de idioma","pt","pt-verbform"],[122,"que fazer se apaguei algo por erro","pt","pt-verbform"],[129,"nao poder cancelar uma compromisso dentro de 24 horas","pt","pt-verbform"],[132,"nao poder cobrar com cartao","pt","pt-verbform"],[141,"uma compra se salvar sem data nem fornecedor","pt","pt-verbform"],[142,"nao poder entrar","pt","pt-verbform"],[146,"meu lembrete de voz nao se salvar","pt","pt-verbform"],[146,"nao se salvar meu lembrete","pt","pt-verbform"],[153,"algo mudar e eu nao toquei nada","pt","pt-verbform"],[153,"apareceu um mudar que nao fiz","pt","pt-verbform"],[155,"como mudar o idioma ou o modo escuro","pt","pt-verbform"],[156,"criar que vejo datos de outro salon","pt","pt-verbform"],[156,"quero criar que vejo datos de outro salon","pt","pt-verbform"],[156,"preciso criar que vejo datos de outro salon","pt","pt-verbform"],[156,"crie que vejo datos de outro salon","pt","pt-verbform"],[156,"ver datos de outro salon","pt","pt-verbform"],[156,"quero ver datos de outro salon","pt","pt-verbform"],[156,"preciso ver datos de outro salon","pt","pt-verbform"],[156,"veja datos de outro salon","pt","pt-verbform"],[157,"por onde comecar","pt","pt-verbform"],[158,"como ver quanto ganhei","pt","pt-verbform"],[162,"poder vender em linha","pt","pt-verbform"],[162,"quero poder vender em linha","pt","pt-verbform"],[162,"preciso poder vender em linha","pt","pt-verbform"],[162,"possa vender em linha","pt","pt-verbform"],[164,"que fazer se o assistente nao entende","pt","pt-verbform"],[165,"onde ver meus lembretes","pt","pt-verbform"],[165,"onde ver os lembretes","pt","pt-verbform"]];
+V30.BASE_LANG={es:655,en:138,pt:114,total:907,presets:180};
+function v30AddKey(pIdx,key,lang,kind){
+  var p=MAN_PRESETS[pIdx];if(!p)return false;
+  var norm=v6Norm(key);if(!norm)return false;
+  for(var j=0;j<V7_IDX.length;j++){if(V7_IDX[j].norm===norm)return false}
+  p.keys.push(key);
+  V7_IDX.push({p:pIdx,toks:v7TokSet(key),cls:v7Class(key),norm:norm});
+  V30.newKeys.push({preset:pIdx,key:key,lang:lang,kind:kind});
+  return true;
+}
+(function v30ApplyGenKeys(){
+  for(var i=0;i<V30_GENKEYS.length;i++){
+    var g=V30_GENKEYS[i];
+    v30AddKey(g[0],g[1],g[2],g[3]);
+  }
+  window.V30_NEWKEYS=V30.newKeys;
+})();
+
+/* ---------- (1) DE-MIX slot resolver --------------------------------
+   Clean monolingual frames; the TERM is the slot value (any language).
+   Term index mined from the registry's own definition keys, plus
+   native EN/PT name variants for the term itself. */
+var V30_TERMVAR={
+ "cierre de caja":{en:["cash closing"],pt:["fechamento de caixa"]},
+ "lista de espera":{en:["waiting list"],pt:["lista de espera"]},
+ "tasa maestra":{en:["master rate"],pt:["taxa mestra"]},
+ "ticket promedio":{en:["average ticket"],pt:["ticket medio"]},
+ "margen real":{en:["real margin"],pt:["margem real"]},
+ "precio neto":{en:["net price"],pt:["preco liquido"]},
+ "precio al publico":{en:["retail price"],pt:["preco ao publico"]},
+ "presupuesto":{en:["budget"],pt:["orcamento"]},
+ "proveedor":{en:["supplier"],pt:["fornecedor"]},
+ "receta":{en:["formula"],pt:["receita"]},
+ "merma":{en:["shrinkage"]},
+ "comision":{en:["commission"],pt:["comissao"]},
+ "deposito":{en:["deposit"]},
+ "cuenta contable":{pt:["conta contabil"]},
+ "flujo neto":{en:["net flow"],pt:["fluxo liquido"]},
+ "flujo neto del periodo":{en:["net flow"],pt:["fluxo liquido"]},
+ "numero de cobro":{pt:["numero de cobranca"]},
+ "tarjeta guardada":{en:["card on file"],pt:["cartao salvo"]},
+ "ticket de soporte":{en:["support ticket"],pt:["ticket de suporte"]},
+ "utilidad bruta":{en:["gross profit"],pt:["lucro bruto"]},
+ "utilidad neta":{en:["net profit"],pt:["lucro liquido"]},
+ "utilidad operativa":{en:["operating profit"],pt:["lucro operacional"]},
+ "ventas netas":{en:["net sales"],pt:["vendas liquidas"]},
+ "stock bajo":{en:["low stock"],pt:["estoque baixo"]},
+ "renta de silla":{en:["chair rental"],pt:["aluguel de cadeira"]},
+ "cobros y pendientes":{pt:["cobrancas e pendencias"]},
+ "capacidad del paquete":{pt:["capacidade do pacote"]},
+ "borrador de pedido":{pt:["rascunho de pedido"]},
+ "comando predefinido":{en:["preset command"]},
+ "codigo de barras":{en:["barcode"]},
+ "gtin":{en:["barcode"]},
+ "meta de ventas":{en:["sales goal"],pt:["meta de vendas"]},
+ "extras de reserva":{en:["booking extras"]},
+ "punto de venta":{en:["point of sale"],pt:["ponto de venda"]},
+ "cobranza":{pt:["cobranca"]},
+ "inventario":{en:["inventory"]},
+ "catalogo":{en:["catalog"]},
+ "clientes":{en:["clients"]},
+ "agenda":{en:["schedule"]},
+ "control de egresos":{pt:["controle de despesas"]},
+ "financiero":{en:["financial"],pt:["financeiro"]},
+ "recordatorios":{en:["reminders"],pt:["lembretes"]},
+ "resenas":{en:["reviews"],pt:["avaliacoes"]},
+ "distribuidor":{en:["distributor"]},
+ "asistente":{en:["assistant"],pt:["assistente"]},
+ "glosario":{en:["glossary"]}
+};
+var V30_TERMS={};      /* norm term -> [presetIdx,...] */
+var V30_TERM_LIST=[];  /* {term, preset} for sim/phonetic lookup */
+(function v30BuildTerms(){
+  var frameRe=/^(que es|que significa|que quiere decir|definicion de|significado de|what is|what does|what is the meaning of|define|o que e|o que significa|o que quer dizer)\s+(.+)$/;
+  function stripArt(t){return t.replace(/^(el|la|los|las|un|una|the|o|a|os|as|um|uma)\s+/,"").replace(/\s+mean$/,"").trim()}
+  function addTerm(term,pi){
+    if(!term||term.length<2)return;
+    if(!V30_TERMS[term]){V30_TERMS[term]=[];V30_TERM_LIST.push({term:term,preset:pi})}
+    if(V30_TERMS[term].indexOf(pi)<0)V30_TERMS[term].push(pi);
+  }
+  for(var pi=0;pi<MAN_PRESETS.length;pi++){
+    var keys=MAN_PRESETS[pi].keys||[];
+    for(var ki=0;ki<keys.length;ki++){
+      var n=v6Norm(keys[ki]);
+      var m=n.match(frameRe);
+      if(m)addTerm(stripArt(m[2]),pi);
+    }
+  }
+  /* native variants join the same presets */
+  V30_TERM_LIST.slice().forEach(function(e){
+    var v=V30_TERMVAR[e.term];
+    if(!v)return;
+    ["en","pt"].forEach(function(L){(v[L]||[]).forEach(function(vt){addTerm(vt,e.preset)})});
+  });
+})();
+function v30TermPick(cands){
+  if(!cands||!cands.length)return -1;
+  if(cands.length===1)return cands[0];
+  for(var i=0;i<cands.length;i++){
+    var cat=(MAN_PRESETS[cands[i]].src||"").split("›")[0].trim();
+    if(cat==="Glosario")return cands[i];
+  }
+  return -1;
+}
+function v30TermLookup(term,lang){
+  var pick=v30TermPick(V30_TERMS[term]);
+  if(pick>=0)return pick;
+  var g=v30GarbleApply(term,lang);
+  if(g!==term){pick=v30TermPick(V30_TERMS[g]);if(pick>=0)return pick}
+  /* phonetic equality (unique preset only) */
+  var enc=(lang==="pt")?v30PhonPT:(lang==="en")?null:v30PhonES;
+  var hits={};
+  V30_TERM_LIST.forEach(function(e){
+    var et=e.term.split(" "),it=term.split(" ");
+    if(et.length!==it.length)return;
+    var ok=true;
+    for(var i=0;i<et.length;i++){
+      var a,b;
+      if(enc){a=enc(et[i]);b=enc(it[i])}
+      else{var pa=v30PhonEN(et[i]),pb=v30PhonEN(it[i]);a=pa[0]+"|"+pa[1];b=pb[0]+"|"+pb[1];
+        if(pa[0]!==pb[0]&&pa[0]!==pb[1]&&pa[1]!==pb[0]){ok=false;break}
+        continue;
+      }
+      if(a!==b){ok=false;break}
+    }
+    if(ok)hits[e.preset]=1;
+  });
+  var hk=Object.keys(hits);
+  if(hk.length===1)return parseInt(hk[0],10);
+  /* token similarity, needs a clear winner */
+  var tt=term.split(" "),best=-1,bs=0,ss=0;
+  V30_TERM_LIST.forEach(function(e){
+    var et=e.term.split(" "),inter=0;
+    et.forEach(function(x){if(tt.indexOf(x)>=0)inter++});
+    var s=inter/Math.max(et.length,tt.length);
+    if(s>bs){ss=bs;bs=s;best=e.preset}else if(s>ss)ss=s;
+  });
+  if(best>=0&&bs>=0.8&&bs-ss>=0.15)return best;
+  return -1;
+}
+function v30SlotResolve(text,state){
+  var n=v6Norm(v6EarFix(String(text||"")));
+  var m,lang=null,term=null;
+  if(m=n.match(/^(que es|que significa|que quiere decir|definicion de|significado de)\s+(.+)$/)){lang="es";term=m[2]}
+  else if(m=n.match(/^what does\s+(.+?)\s+mean$/)){lang="en";term=m[1]}
+  else if(m=n.match(/^(?:what is(?: the)?(?: meaning of)?|define)\s+(.+)$/)){lang="en";term=m[1]}
+  else if(m=n.match(/^(o que e|o que significa|o que quer dizer|significado de|definicao de)\s+(.+)$/)){lang="pt";term=m[2]}
+  if(!lang||!term)return null;
+  term=term.replace(/^(el|la|los|las|un|una|the|o|a|os|as|um|uma)\s+/,"").trim();
+  if(term.length<2)return null;
+  var pi=v30TermLookup(term,lang);
+  if(pi<0)return null;
+  var st={};for(var k in (state||{}))st[k]=state[k];
+  st.lang=(state&&state.lang&&state.lang===String(state.lang).toLowerCase())?lang:lang.toUpperCase();
+  var r=v7Result(MAN_PRESETS[pi],st);
+  if(r){r.v30Slot=1;V30.slotLog.push({text:String(text||""),term:term,preset:pi});
+    v30Diag("slot ("+lang+"): «"+term+"» -> preset "+pi+" ("+(MAN_PRESETS[pi].src||"")+")");}
+  return r;
+}
+
+/* ---------- (2) learned aliases (the living loop) ------------------- */
+try{V30.learned=JSON.parse(localStorage.getItem(V30.LS)||"{}")||{}}catch(e){V30.learned={}}
+function v30LearnAlias(heardNorm,canon){
+  if(!heardNorm||!canon||v6Norm(canon)===heardNorm)return;
+  V30.learned[heardNorm]=canon;
+  var ks=Object.keys(V30.learned);
+  if(ks.length>200){for(var i=0;i<ks.length-200;i++)delete V30.learned[ks[i]]}
+  try{localStorage.setItem(V30.LS,JSON.stringify(V30.learned))}catch(e){}
+  v30Diag("alias aprendido: «"+heardNorm+"» -> «"+canon+"»");
+}
+
+/* ---------- (5) phonetic candidate index + scorer ------------------- */
+var V30_FUNC={};
+("que es el la los las un una unos unas de del en y e o u a al con sin por para como donde cuando quien quienes cual cuales cuanto cuanta cuantos cuantas "+
+ "what is the of to do does mean an how can i you my me significa quer dizer um uma os as do da dos das em no na ao se the a").split(" ").forEach(function(w){V30_FUNC[w]=1});
+function v30TokObj(t){
+  var en=v30PhonEN(t);
+  return {t:t,es:v30PhonES(t),pt:v30PhonPT(t),en0:en[0],en1:en[1],w:V30_FUNC[t]?1:3};
+}
+function v30TokSim(a,b){
+  if(a.t===b.t)return 1;
+  var s=0;
+  if(a.es&&a.es===b.es)s=Math.max(s,0.93);
+  if(a.pt&&a.pt===b.pt)s=Math.max(s,0.93);
+  if((a.en0&&(a.en0===b.en0||a.en0===b.en1))||(a.en1&&(a.en1===b.en0)))s=Math.max(s,0.93);
+  if(s<0.93){
+    var mx=Math.max(a.t.length,b.t.length);
+    if(mx>=3){var lv=1-(v30DL(a.t,b.t)/mx);if(lv>0.6)s=Math.max(s,lv*0.9)}
+    if(s<0.8){ /* phonetic-code edit distance as a softer signal */
+      var pe=1-(v30DL(a.es,b.es)/Math.max(a.es.length,b.es.length,1));
+      if(pe>0.7)s=Math.max(s,pe*0.85);
+    }
+  }
+  return s;
+}
+V30.index=null;V30.blocks=null;
+function v30BuildIndex(){
+  if(V30.index)return;
+  V30.index=[];V30.blocks={};
+  function addEntry(phrase,target,act){
+    var norm=v6Norm(phrase);if(!norm)return;
+    var toks=norm.split(" ").filter(Boolean).map(function(t){return v30TokObj(v30NumNorm(t))});
+    if(!toks.length)return;
+    var e={phrase:phrase,norm:norm,toks:toks,target:target,act:act};
+    var idx=V30.index.length;V30.index.push(e);
+    toks.forEach(function(to){
+      [["es",to.es],["pt",to.pt],["en",to.en0],["en",to.en1]].forEach(function(pr){
+        if(!pr[1])return;
+        var k=pr[0]+":"+pr[1];(V30.blocks[k]=V30.blocks[k]||[]).push(idx);
+      });
+      (V30.blocks["tok:"+to.t]=V30.blocks["tok:"+to.t]||[]).push(idx);
+      if(to.t.length>=3)(V30.blocks["pre:"+to.t.slice(0,3)]=V30.blocks["pre:"+to.t.slice(0,3)]||[]).push(idx);
+    });
+  }
+  V6POOL_FLAT.forEach(function(f){addEntry(f.t,"pool:"+f.act,f.act)});
+  MAN_PRESETS.forEach(function(p,pi){(p.keys||[]).forEach(function(k){addEntry(k,"man:"+pi,p.act)})});
+}
+function v30ScoreEntry(inToks,e){
+  var used={},sum=0,wsum=0;
+  inToks.forEach(function(it){
+    wsum+=it.w;
+    var bs=0,bi=-1;
+    e.toks.forEach(function(ct,ci){
+      if(used[ci])return;
+      var s=v30TokSim(it,ct);
+      if(s>bs){bs=s;bi=ci}
+    });
+    if(bi>=0&&bs>=0.55){used[bi]=1;sum+=it.w*bs}
+  });
+  return wsum?sum/wsum:0;
+}
+function v30Candidates(text){
+  var n=v6Norm(v6EarFix(String(text||"")));
+  var inToks=n.split(" ").filter(Boolean).map(function(t){return v30TokObj(v30NumNorm(t))});
+  if(!inToks.length)return{list:[],norm:n};
+  v30BuildIndex();
+  var set={},any=false;
+  inToks.forEach(function(to){
+    [["es",to.es],["pt",to.pt],["en",to.en0],["en",to.en1]].forEach(function(pr){
+      if(!pr[1])return;
+      var arr=V30.blocks[pr[0]+":"+pr[1]];if(arr){any=true;arr.forEach(function(ix){set[ix]=1})}
+    });
+    var a1=V30.blocks["tok:"+to.t];if(a1){any=true;a1.forEach(function(ix){set[ix]=1})}
+    if(to.t.length>=3){var a2=V30.blocks["pre:"+to.t.slice(0,3)];if(a2){any=true;a2.forEach(function(ix){set[ix]=1})}}
+  });
+  var idxs=any?Object.keys(set).map(Number):V30.index.map(function(_,ix){return ix});
+  var out=[];
+  idxs.forEach(function(ix){
+    var e=V30.index[ix];
+    var s=v30ScoreEntry(inToks,e);
+    if(s>0.3)out.push({entry:e,score:s});
+  });
+  out.sort(function(a,b){return b.score-a.score});
+  return{list:out.slice(0,6),norm:n};
+}
+function v30IsWrite(e){
+  try{var pa=v6ParseAct(e.act||"");return pa&&pa.kind==="write"}catch(err){return false}
+}
+function v30ResultFor(e,state,lang,text){
+  if(e.target.indexOf("pool:")===0)return v6ActToResult(e.act,lang,state||{},text);
+  var pi=parseInt(e.target.slice(4),10);
+  var st={};for(var k in (state||{}))st[k]=state[k];
+  st.lang=(state&&state.lang&&state.lang===String(state.lang).toLowerCase())?lang:lang.toUpperCase();
+  return v7Result(MAN_PRESETS[pi],st);
+}
+function v30PhoneticDecide(text,state){
+  var lang=v6LangOf(String(text||""));
+  var c=v30Candidates(text);
+  if(!c.list.length)return null;
+  var best=c.list[0],second=c.list[1];
+  var margin=best.score-(second?second.score:0);
+  var write=v30IsWrite(best.entry);
+  if(best.score>=V30.ACCEPT&&margin>=V30.MARGIN&&!write){
+    var r=v30ResultFor(best.entry,state,lang,text);
+    if(r&&(r.kind==="answer"||r.kind==="open")){
+      r.v30Phonetic=1;r.v30Score=best.score;
+      V30.phonLog.push({text:String(text||""),canon:best.entry.phrase,score:best.score,accepted:true});
+      v30Diag("fonético ACEPTADO "+best.score.toFixed(2)+": «"+text+"» -> «"+best.entry.phrase+"»");
+      return r;
+    }
+  }
+  if(best.score>=V30.SUGGEST&&margin>=V30.SUGMARGIN){
+    V30.phonLog.push({text:String(text||""),canon:best.entry.phrase,score:best.score,accepted:false});
+    v30Diag("fonético SUGERIDO "+best.score.toFixed(2)+": «"+text+"» -> «"+best.entry.phrase+"»");
+    return{kind:"suggest",canon:best.entry.phrase,heard:String(text||""),heardNorm:c.norm,score:best.score,lang:lang};
+  }
+  return null;
+}
+
+/* ---------- (8) collision audit ------------------------------------- */
+function v30CollisionAudit(){
+  v30BuildIndex();
+  var byKey={};
+  V30.index.forEach(function(e){
+    ["es","pt","en"].forEach(function(L){
+      var codes=e.toks.filter(function(t){return !V30_FUNC[t.t]}).map(function(t){
+        return L==="en"?t.en0:(L==="pt"?t.pt:t.es);
+      }).filter(Boolean);
+      if(!codes.length)return;
+      var key=L+":"+codes.join(".");
+      var g=byKey[key]||(byKey[key]={targets:{},phrases:[]});
+      g.targets[e.target]=1;g.phrases.push(e.phrase);
+    });
+  });
+  var out=[];
+  Object.keys(byKey).forEach(function(k){
+    var g=byKey[k];
+    var tg=Object.keys(g.targets);
+    if(tg.length>1)out.push({key:k,targets:tg,phrases:g.phrases.slice(0,6),n:g.phrases.length});
+  });
+  out.sort(function(a,b){return b.n-a.n});
+  return out;
+}
+V30.audit=v30CollisionAudit;
+V30.candidates=v30Candidates;
+V30.slotResolve=v30SlotResolve;
+V30.learnAlias=v30LearnAlias;
+</script>
+
+<script>
+/* ================= CLONE v30 — PART 4: wiring =======================
+   Decide wrapper order: learned alias -> slot -> original -> phonetic.
+   The v26 partial-intent stager keeps using the ORIGINAL decide (a
+   half-heard phrase must never trigger the phonetic snap or a slot
+   jump), and the rivers see kind:"suggest" as a non-hit and fall
+   through to their AI lane untouched. */
+var _v30DecideOrig=v6Decide;
+v6Decide=function(text,state){
+  var st=state||{};
+  try{
+    var rawN=v6Norm(v6EarFix(String(text||"")));
+    if(rawN&&V30.learned[rawN]&&v6Norm(V30.learned[rawN])!==rawN){
+      var lr=_v30DecideOrig(V30.learned[rawN],st);
+      if(lr&&lr.kind!=="none"){lr.v30Learned=1;return lr}
+    }
+  }catch(e){}
+  var sr=v30SlotResolve(text,st);
+  if(sr)return sr;
+  var r=_v30DecideOrig(text,st);
+  if(r&&r.kind!=="none")return r;
+  var pr=v30PhoneticDecide(text,st);
+  if(pr)return pr;
+  return r;
+};
+/* partial-intent staging: original decide only (v29 behaviour) */
+if(typeof sdDecisionOf==="function"){
+  var _v30SdDecOrig=sdDecisionOf;
+  sdDecisionOf=function(raw){return _v30DecideOrig(raw,SD.state)};
+}
+
+/* ---------- (6) "¿Quisiste decir…?" confirm path -------------------- */
+function v30Line(kind,lang){
+  var L={
+    ask:{es:function(c){return "¿Quisiste decir: «"+c+"»?"},en:function(c){return "Did you mean: “"+c+"”? "},pt:function(c){return "Você quis dizer: «"+c+"»?"}},
+    yes:{es:"Perfecto — aprendido. La próxima vez lo entiendo directo.",en:"Got it — learned. Next time I'll get it right away.",pt:"Perfeito — aprendido. Da próxima vez entendo direto."},
+    no:{es:"Vale, lo dejo. Prueba con otras palabras o abre Comandos.",en:"OK, dropped it. Try other words or open Commands.",pt:"Tá bem, deixo pra lá. Tente outras palavras ou abra Comandos."}
+  };
+  var f=(L[kind]||{})[lang]||(L[kind]||{}).es;
+  return typeof f==="function"?f(arguments[2]||""):f;
+}
+function v30SaySuggest(r){
+  V30.pendingSuggest={canon:r.canon,heardNorm:r.heardNorm,heard:r.heard};
+  var lang=r.lang||"es";
+  var log=document.getElementById("chatlog");if(!log)return;
+  var wel=document.getElementById("astwelcome");if(wel)wel.style.display="none";
+  var d=document.createElement("div");d.className="lvplan v30plan";
+  d.innerHTML=lvBadge("fast")+'<div class="lvplan-t">'+v30Line("ask",lang,r.canon).replace(/</g,"&lt;")+'</div>'
+    +'<div class="lvplan-b"><button class="lvbtn ok" onclick="v30AcceptSuggest()">✓ '+r.canon.replace(/</g,"&lt;")+'</button>'
+    +'<button class="lvbtn no" onclick="v30CancelSuggest()">✗</button></div>'
+    +'<div class="lvnote">Si aceptas, aprendo tu forma de decirlo.</div>';
+  log.appendChild(d);lvScroll();
+}
+function v30AcceptSuggest(){
+  var ps=V30.pendingSuggest;if(!ps)return;
+  V30.pendingSuggest=null;
+  v30LearnAlias(ps.heardNorm,ps.canon);
+  botSay(v30Line("yes",v6LangOf(ps.heard||"")||"es"),"fast",false);
+  asstAsk(ps.canon);
+}
+function v30CancelSuggest(){
+  var ps=V30.pendingSuggest;V30.pendingSuggest=null;
+  botSay(v30Line("no",ps?v6LangOf(ps.heard||""):"es"),"fast",false);
+}
+window.v30AcceptSuggest=v30AcceptSuggest;
+window.v30CancelSuggest=v30CancelSuggest;
+var _v30ProposeOrig=v6ProposeWrite;
+v6ProposeWrite=function(r){V30.pendingSuggest=null;return _v30ProposeOrig(r)};
+function v30IsYes(t){
+  var n=v6Norm(t);
+  return["si","yes","sim","ok","dale","va","confirmar","confirmo","eso","correcto","claro","vale","andale","vamos","bora","isso"].indexOf(n)>=0;
+}
+function v30IsNo(t){
+  var n=v6Norm(t);
+  return["no","nao","cancel","cancela","cancelar","nope","negativo","esquece","olvida"].indexOf(n)>=0;
+}
+var _v30RouteOrig=v6Route;
+v6Route=function(text){
+  var t=String(text||"").trim();
+  if(V30.pendingSuggest&&!V6.pendingWrite){
+    if(v30IsYes(t)){
+      var ps=V30.pendingSuggest;V30.pendingSuggest=null;
+      v30LearnAlias(ps.heardNorm,ps.canon);
+      botSay(v30Line("yes",v6LangOf(t)||"es"),"fast",false);
+      asstAsk(ps.canon);
+      return true;
+    }
+    if(v30IsNo(t)){v30CancelSuggest();return true}
+    V30.pendingSuggest=null; /* owner changed the subject — drop it */
+  }
+  if(V6.pendingWrite)return _v30RouteOrig(text);
+  if(!(typeof LV!=="undefined"&&(LV.pendingProposal||LV.plan))){
+    var r=v6Decide(t,{});
+    if(r&&r.kind==="suggest"){
+      v30SaySuggest(r);
+      try{LV.fast++;lvMeter()}catch(e){}
+      return true;
+    }
+  }
+  return _v30RouteOrig(text);
+};
+
+/* ---------- (3) N-BEST re-ranking + (9) Chrome phrases --------------
+   Wraps sdChainRec OUTSIDE the v29 wrapper: the v29/v26/v25 handler
+   chain is built first, then finals with 2+ alternatives get every
+   alternative scored through the full v30 decide; a clearly better
+   alternative replaces [0] before the inner handlers see the event.
+   Interims pass through untouched. Engines without alternatives
+   (iOS WebKit today) simply never trigger the shim. */
+function v30AltScore(txt){
+  try{
+    var r=v6Decide(txt,{});
+    if(!r)return 0;
+    var base=(r.kind==="answer"||r.kind==="open"||r.kind==="write")?3:(r.kind==="suggest"?2:(r.kind==="advice"?1:0));
+    return base+(r.v30Score||0);
+  }catch(e){return 0}
+}
+function v30PickAlt(alts){
+  var scores=alts.map(function(a){return v30AltScore(a)});
+  var bi=0;
+  for(var i=1;i<alts.length;i++)if(scores[i]>scores[bi])bi=i;
+  if(bi>0&&scores[bi]-scores[0]>=0.5)return bi;
+  return 0;
+}
+V30.pickAlt=v30PickAlt;
+function v30PhraseTerms(){
+  var seen={},out=[];
+  function push(t){t=String(t||"").trim();if(t.length<3)return;var k=t.toLowerCase();if(seen[k])return;seen[k]=1;out.push(t)}
+  V30_TERM_LIST.forEach(function(e){push(e.term)});
+  try{
+    if(typeof V6DATA!=="undefined"){
+      (V6DATA.productos||[]).forEach(function(p){push(p.nombre||p.name)});
+      (V6DATA.servicios||[]).forEach(function(p){push(p.nombre||p.name)});
+    }
+  }catch(e){}
+  return out.slice(0,60);
+}
+if(typeof sdChainRec==="function"){
+  var _v30ChainOrig=sdChainRec;
+  sdChainRec=function(r,mode){
+    var ret=_v30ChainOrig(r,mode);
+    try{r.maxAlternatives=5}catch(e){}
+    /* (9) Chrome 142 phrases — progressive enhancement only */
+    try{
+      if(typeof SpeechRecognitionPhrase!=="undefined"&&("phrases" in r)){
+        var terms=v30PhraseTerms();
+        if(terms.length){
+          r.phrases=terms.map(function(t){return new SpeechRecognitionPhrase(t,1.0)});
+          V30.phrasesSet++;
+          v30Diag("Chrome phrases: "+terms.length+" términos potenciados");
+        }
+      }
+    }catch(e){}
+    var inner=r.onresult;
+    if(typeof inner==="function"){
+      r.onresult=function(ev){
+        try{
+          var idx=ev.resultIndex||0;
+          var res=ev.results&&ev.results[idx];
+          if(res&&res.isFinal&&res.length>1){
+            var alts=[];
+            for(var k=0;k<res.length;k++)alts.push((res[k]&&res[k].transcript)||"");
+            var pick=v30PickAlt(alts);
+            if(pick>0){
+              var newRes=[];
+              for(var j=0;j<ev.results.length;j++){
+                if(j===idx){
+                  var arr=[{transcript:alts[pick],confidence:0}];
+                  arr.isFinal=true;
+                  newRes.push(arr);
+                }else newRes.push(ev.results[j]);
+              }
+              V30.nbestLog.push({mode:mode,pick:pick,alt0:alts[0],win:alts[pick]});
+              v30Diag("n-best: ganó alt["+pick+"] («"+alts[pick]+"») sobre alt[0] («"+alts[0]+"»)");
+              return inner.call(r,{resultIndex:idx,results:newRes});
+            }
+          }
+        }catch(e){}
+        return inner.call(r,ev);
+      };
+    }
+    return ret;
+  };
+}
+V30.phoneticDecide=v30PhoneticDecide;
+V30.decideOrig=_v30DecideOrig;
+V30.resultFor=v30ResultFor;
+v30Diag("v30 listo: "+V30.newKeys.length+" llaves nuevas (PT/EN frames + variantes), términos ranura: "+V30_TERM_LIST.length+", alias aprendidos: "+Object.keys(V30.learned).length);
+</script>
+
 </body>
 
 </html>
