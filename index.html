@@ -7168,6 +7168,346 @@ window.v28EarsDefault=v28EarsDefault;
 window.v28SyncMic=v28SyncMic;
 window.V28=V28;
 </script>
+<style>
+/* ===== clone-v29: voice-recovery diagnostics (inside Detalles) ===== */
+#v29diag{font-size:12px;color:#4a3a6b;background:#f3efff;border:1px dashed #cfc0ee;border-radius:8px;padding:6px 8px;margin:8px 0;line-height:1.55;word-break:break-word}
+#v29diag b{color:#3a2560}
+</style>
+<script>
+/* ================= clone-v29: SMOOTHNESS FIXES D1–D5 =================
+   Fix order from Crazy Ideas, approved under Rodrigo's "just finish it all"
+   (2026-12-25 23:44) + RECOMMEND-AND-DO. Source audit:
+   qa-rig/SMOOTHNESS-AUDIT-v28.md (defects D1–D5). This layer is additive:
+   it wraps the existing functions, it rewrites none of them.
+
+   D1 — THE WebKit 321436 SILENT-DEATH HOLE (the priority). A recognizer
+   killed by 321436 fires NO onresult, NO onerror, NO onend and stays
+   non-null in LV.rec — so the v26 watchdog (revives only LV.rec===null),
+   the onend restart and the error replacement could never see it. Three
+   new mechanisms close it:
+   (a) LIVENESS: every recognizer event (result / error / end / start /
+       speechstart / soundstart / speechend / audioend) stamps
+       LV.lastEventAt (live) or DCT.lastEventAt (dictation); lvStartRec
+       stamps LV.recStartedAt + LV.lastEventAt at birth.
+   (b) STALE WATCHDOG (1 s tick): fires ONLY when ALL of these hold —
+       Live is on · LV.speaking is false (never mid-playback) · the page
+       is in the foreground · a recognizer exists and is not already
+       marked dead · no river lane is live (the river owns the mic then)
+       · and NO event of any kind has arrived for V29.STALE_MS (7 s)
+       since the recognizer was born / last spoke. That is the only
+       state in which events SHOULD be arriving but provably are not:
+       a healthy continuous recognizer in silence still cycles onend /
+       no-speech within ~3–5 s, so 7 s of total event silence is outside
+       every healthy pattern. Recovery = abort + FRESH instance (never a
+       restart of the zombie). A false positive costs exactly one
+       abort+fresh cycle — the same operation the normal onend restart
+       performs many times per session, invisible to the user; a false
+       negative costs a permanently dead ear, so the bias is deliberate.
+       All replacements share the v26 budget (SD.recRestarts, ≤8 per
+       10 s) so no path can churn.
+   (c) PLAYBACK-END RECREATION (the hunt's known 321436 workaround,
+       applied at the exact moment the bug strikes): when playback ends
+       — TTS via the LV.speaking true→false edge (both lvSpeak and
+       v6SpeakTTS drive that flag; only edges after ≥800 ms of speech
+       count, so blips don't churn) or the recorded MP3's own 'ended'
+       listener — the recognizer is proactively recycled, UNLESS speech
+       activity is fresh (<1,200 ms: that edge was a barge-in and the
+       recognizer is busy hearing the owner — never kill the ear that
+       is working) or the recognizer was born <1 s ago.
+   D2 — NORMAL RESTARTS GO FRESH: the base onend handler scheduled a
+   same-instance r.start() (the zombie pattern). The chained onend now
+   cancels that timer and replaces it with abort + fresh lvStartRec()
+   after the same 300 ms. Object identity changes on every restart.
+   D3 — getUserMedia PRIME-AND-RELEASE on the Live-on tap: one
+   {audio:true} capture is opened and its tracks stopped BEFORE the
+   first recognizer of the session starts (the other 321436 door).
+   Fail-open in every direction: API missing, promise rejected, threw,
+   or still pending after 1,500 ms → Web Speech starts anyway. Live is
+   never blocked on the prime.
+   D4 — DICTATION SELF-HEAL: a transient dictation error
+   (no-speech / network / aborted) now gets ONE automatic fresh-instance
+   retry (armed per user-started dictation; the heal itself does not
+   re-arm), with a spoken + written announcement. A second transient
+   death is left to the normal finalize + the owner's one-tap retry.
+   D5 — BACKGROUND/FOREGROUND RECOVERY: on return to visible, if Live
+   was on, a missing recognizer is recreated and a stale/dead one is
+   replaced; each river that was live has its ACTUAL socket checked —
+   open = logged alive, closed = the lane prints a plain
+   "tap to reconnect" line (never silently pretends). Every recovery is
+   logged with a timestamp in the diagnostics box this layer adds
+   inside Detalles (#v29diag) so a phone test can confirm it fired. */
+var V29={STALE_MS:7000,EDGE_MIN_SPEAK_MS:800,EDGE_QUIET_MS:1200,
+  restarts:[],recoveries:[],diagLog:[],primeLog:[],
+  wasSpeaking:false,speakingSince:0,dictRetryLeft:0,healCalling:false,
+  hiddenAt:0,rvWasLive:false,mrWasLive:false};
+if(typeof LV!=="undefined"){
+  if(typeof LV.lastEventAt!=="number")LV.lastEventAt=0;
+  if(typeof LV.recStartedAt!=="number")LV.recStartedAt=0;
+}
+if(typeof DCT!=="undefined"&&typeof DCT.lastEventAt!=="number")DCT.lastEventAt=0;
+
+/* ---------- diagnostics (Detalles) ---------- */
+function v29Diag(msg){
+  V29.diagLog.push({at:Date.now(),msg:String(msg)});
+  if(V29.diagLog.length>30)V29.diagLog.splice(0,V29.diagLog.length-30);
+  try{v29RenderDiag()}catch(e){}
+}
+function v29EnsureDiag(){
+  var det=document.getElementById("detalles");if(!det)return null;
+  var el=document.getElementById("v29diag");
+  if(!el){
+    el=document.createElement("div");el.id="v29diag";
+    el.innerHTML="<b>🩺 v29 · Recuperaciones de voz</b><br>Sin eventos todavía.";
+    det.appendChild(el);
+  }
+  return el;
+}
+function v29RenderDiag(){
+  var el=v29EnsureDiag();if(!el)return;
+  var lines=V29.diagLog.slice(-12).map(function(e){
+    var d=new Date(e.at),p=function(n){return (n<10?"0":"")+n};
+    return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" · "+e.msg;
+  });
+  el.innerHTML="<b>🩺 v29 · Recuperaciones de voz</b><br>"+(lines.length?lines.join("<br>"):"Sin eventos todavía.");
+}
+
+/* ---------- (a) liveness stamping ---------- */
+function v29Stamp(mode){
+  var now=Date.now();
+  if(mode==="live"){if(typeof LV!=="undefined")LV.lastEventAt=now}
+  else if(typeof DCT!=="undefined")DCT.lastEventAt=now;
+}
+(function(){
+  var prev=window.lvStartRec;
+  if(typeof prev!=="function")return;
+  window.lvStartRec=function(){
+    var r=prev.apply(this,arguments);
+    try{
+      if(typeof LV!=="undefined"&&LV.rec){
+        LV.recStartedAt=Date.now();LV.lastEventAt=LV.recStartedAt;
+        LV.rec.__v29Born=LV.recStartedAt;
+      }
+    }catch(e){}
+    return r;
+  };
+})();
+
+/* ---------- shared recovery: abort + FRESH instance, shared budget ---- */
+function v29Recover(reason){
+  if(typeof LV==="undefined"||!LV.on||!LV.rec)return false;
+  var now=Date.now();
+  var arr=(typeof SD!=="undefined"&&SD.recRestarts)?SD.recRestarts:V29.restarts;
+  for(var i=arr.length-1;i>=0;i--)if(now-arr[i]>=10000)arr.splice(i,1);
+  if(arr.length>=8){
+    v29Diag("⚠️ Recuperación ["+reason+"] omitida: presupuesto de reinicios lleno (8/10 s).");
+    return false;
+  }
+  arr.push(now);
+  var old=LV.rec;
+  old.__sdDead=true; /* its late onend/onerror must never revive it */
+  try{old.abort()}catch(e){}
+  if(LV.rec===old)LV.rec=null;
+  V29.recoveries.push({reason:reason,at:now});
+  try{lvStartRec()}catch(e){}
+  v29Diag("🔁 Voz recuperada ["+reason+"]: reconocedor reemplazado por uno nuevo.");
+  return true;
+}
+
+/* ---------- D2 + D4 hooks, installed through the chain wrapper -------- */
+function v29FreshOnEnd(r){
+  var prevEnd=r.onend;
+  r.onend=function(){
+    if(r.__v29EndHandled)return;
+    r.__v29EndHandled=true;
+    if(prevEnd)prevEnd(); /* chained end → base end (schedules same-instance restart) */
+    if(r.__sdDead)return; /* the error path is already replacing this one */
+    if(typeof LV==="undefined"||!LV.on)return;
+    /* D2: cancel the same-instance restart the base handler just armed;
+       a FRESH instance takes over after the same 300 ms. */
+    if(LV.restartT){clearTimeout(LV.restartT);LV.restartT=null}
+    r.__sdDead=true;
+    LV.restartT=setTimeout(function(){
+      LV.restartT=null;
+      if(!LV.on)return;
+      if(LV.rec===r){LV.rec=null;try{lvStartRec()}catch(e){}}
+    },300);
+  };
+}
+function v29DictRetryMsg(){
+  var l=(typeof curLang!=="undefined")?curLang:"ES";
+  if(l==="EN")return "🎙️ Dictation hit a glitch — retrying once with a fresh ear. If it fails again, tap the mic.";
+  if(l==="PT")return "🎙️ O ditado falhou — tentando de novo uma vez com um ouvido novo. Se falhar outra vez, toque no microfone.";
+  return "🎙️ El dictado se cortó — lo reintento una vez con un oído nuevo. Si falla otra vez, toca el micrófono.";
+}
+function v29DictHeal(r){
+  var prevErr=r.onerror;
+  r.onerror=function(ev){
+    if(prevErr)prevErr(ev);
+    var err=(ev&&ev.error)||"";
+    if(!/^(no-speech|network|aborted)$/.test(err))return;
+    if(V29.dictRetryLeft<=0)return; /* the one heal is spent (or never armed) */
+    V29.dictRetryLeft=0;
+    setTimeout(function(){
+      try{
+        if(typeof DCT==="undefined")return;
+        if(DCT.on&&DCT.rec===r){try{dictAbort()}catch(e){}}
+        if(DCT.on)return; /* a different dictation is already running — leave it */
+        try{botSay(v29DictRetryMsg(),"ai",false)}catch(e){}
+        V29.healCalling=true;
+        try{dictStart()}catch(e){}
+        V29.healCalling=false;
+        v29Diag("🔁 Dictado recuperado: reintento automático con un reconocedor nuevo.");
+      }catch(e){}
+    },350);
+  };
+}
+(function(){
+  var prev=(typeof sdChainRec==="function")?sdChainRec:null;
+  if(!prev)return;
+  window.sdChainRec=function(r,mode){
+    prev(r,mode);
+    if(!r||r.__v29Stamped)return;
+    r.__v29Stamped=true;
+    ["onresult","onerror","onend","onstart","onspeechstart","onsoundstart","onspeechend","onaudioend"].forEach(function(k){
+      var h=r[k];
+      if(typeof h!=="function")return;
+      r[k]=function(ev){v29Stamp(mode);return h.apply(this,arguments)};
+    });
+    if(mode==="live")v29FreshOnEnd(r);
+    else if(mode==="dict")v29DictHeal(r);
+  };
+  /* D4 arming: every owner-started dictation gets exactly one heal;
+     the heal's own dictStart does not re-arm. */
+  var prevDict=window.dictStart;
+  if(typeof prevDict==="function"){
+    window.dictStart=function(){
+      if(!V29.healCalling)V29.dictRetryLeft=1;
+      return prevDict.apply(this,arguments);
+    };
+  }
+})();
+
+/* ---------- D3: getUserMedia prime-and-release inside the Live tap ---- */
+function v29PrimeAudio(done){
+  var finished=false;
+  function fin(){if(finished)return;finished=true;done()}
+  try{
+    var md=navigator.mediaDevices;
+    if(!md||typeof md.getUserMedia!=="function"){V29.primeLog.push("unavailable-fail-open");fin();return}
+    var p=md.getUserMedia({audio:true});
+    if(p&&typeof p.then==="function"){
+      p.then(function(stream){
+        try{
+          if(stream&&stream.getTracks)stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});
+        }catch(e){}
+        V29.primeLog.push("primed");fin();
+      },function(){V29.primeLog.push("denied-fail-open");fin()});
+      setTimeout(function(){if(!finished){V29.primeLog.push("timeout-fail-open");fin()}},1500);
+    }else{V29.primeLog.push("legacy-fail-open");fin()}
+  }catch(e){V29.primeLog.push("threw-fail-open");fin()}
+}
+(function(){
+  var prev=window.liveStart;
+  if(typeof prev!=="function")return;
+  window.liveStart=function(){
+    var self=this,args=arguments;
+    if(typeof LV!=="undefined"&&LV.on)return prev.apply(self,args);
+    v29PrimeAudio(function(){prev.apply(self,args)});
+  };
+})();
+
+/* ---------- D1(c): playback-end recreation ---------- */
+function v29PlaybackEnded(source){
+  if(typeof LV==="undefined"||!LV.on||!LV.rec)return;
+  var now=Date.now();
+  if(LV.rec.__sdDead)return;
+  if(now-(LV.rec.__v29Born||0)<1000)return; /* just replaced — don't churn */
+  if(now-(LV.lastEventAt||0)<V29.EDGE_QUIET_MS)return; /* barge-in: the ear is busy hearing the owner */
+  v29Recover("playback-end:"+source);
+}
+function v29HookMp3(){
+  try{
+    if(typeof V6==="undefined"||typeof v6AudioEl!=="function")return;
+    var a=v6AudioEl();if(!a||!a.addEventListener||a.__v29Hooked)return;
+    a.__v29Hooked=true;
+    a.addEventListener("ended",function(){v29PlaybackEnded("mp3-ended")});
+  }catch(e){}
+}
+v29HookMp3();setTimeout(v29HookMp3,600);
+
+/* ---------- D1(b) watchdog + speaking-edge, 1 s tick ---------- */
+setInterval(function(){
+  try{
+    if(typeof LV==="undefined")return;
+    var sp=!!LV.speaking,now=Date.now();
+    if(sp&&!V29.wasSpeaking)V29.speakingSince=now;
+    if(!sp&&V29.wasSpeaking){
+      var dur=now-(V29.speakingSince||now);
+      V29.wasSpeaking=false;
+      if(LV.on&&dur>=V29.EDGE_MIN_SPEAK_MS)v29PlaybackEnded("speaking-edge");
+    }else V29.wasSpeaking=sp;
+    if(!LV.on||sp)return;
+    if(typeof document!=="undefined"&&document.hidden)return;
+    if(!LV.rec||LV.rec.__sdDead)return;
+    if((typeof RV!=="undefined"&&RV.live)||(typeof MR!=="undefined"&&(MR.live||MR.ready)))return;
+    var last=Math.max(LV.lastEventAt||0,LV.recStartedAt||0);
+    if(last&&now-last>V29.STALE_MS)
+      v29Recover("watchdog-silence-"+Math.round((now-last)/1000)+"s");
+  }catch(e){}
+},1000);
+
+/* ---------- D5: background / foreground recovery ---------- */
+function v29VisRiver(name,R,wasLive,lineFn,msg){
+  if(!R||!wasLive)return;
+  var open=R.ws&&(R.ws.readyState===1||R.ws.readyState===0);
+  if(open){v29Diag("👁️ Río "+name+": el socket siguió abierto en segundo plano ✓");return}
+  if(R.live||R.ready||R.ws){
+    if(lineFn)try{lineFn(msg)}catch(e){}
+    v29Diag("👁️ Río "+name+": socket cerrado en segundo plano — aviso de reconexión mostrado (no se finge que sigue vivo).");
+  }else{
+    v29Diag("👁️ Río "+name+": quedó cerrado en segundo plano (ya estaba detenido).");
+  }
+}
+(function(){
+  if(typeof document==="undefined"||!document.addEventListener)return;
+  document.addEventListener("visibilitychange",function(){
+    try{
+      if(document.hidden){
+        V29.hiddenAt=Date.now();
+        V29.rvWasLive=(typeof RV!=="undefined"&&!!RV.live);
+        V29.mrWasLive=(typeof MR!=="undefined"&&!!(MR.live||MR.ready));
+        return;
+      }
+      var awayS=Math.round((V29.hiddenAt?Date.now()-V29.hiddenAt:0)/1000);V29.hiddenAt=0;
+      if(typeof LV!=="undefined"&&LV.on){
+        if(!LV.rec){
+          try{lvStartRec()}catch(e){}
+          v29Diag("👁️ Al volver ("+awayS+" s fuera): el reconocedor no estaba — creado uno nuevo.");
+        }else if(LV.rec.__sdDead||Date.now()-Math.max(LV.lastEventAt||0,LV.recStartedAt||0)>V29.STALE_MS){
+          if(v29Recover("visibility-return"))
+            v29Diag("👁️ Al volver ("+awayS+" s fuera): reconocedor renovado.");
+        }else{
+          v29Diag("👁️ Al volver ("+awayS+" s fuera): Live sigue escuchando ✓");
+        }
+      }
+      v29VisRiver("Gemini",(typeof RV!=="undefined")?RV:null,V29.rvWasLive,
+        (typeof riverLine==="function")?riverLine:null,
+        "🌊 El río se cortó mientras la app estaba en segundo plano — toca el botón del río para reconectar.");
+      v29VisRiver("Meta",(typeof MR!=="undefined")?MR:null,V29.mrWasLive,
+        (typeof mrLine==="function")?mrLine:null,
+        "🎙️ El río de Meta se cortó mientras la app estaba en segundo plano — toca el botón del río para reconectarlo.");
+    }catch(e){}
+  });
+})();
+
+/* exposed for the v29 suite */
+window.V29=V29;
+window.v29Recover=v29Recover;
+window.v29Diag=v29Diag;
+window.v29PrimeAudio=v29PrimeAudio;
+window.v29PlaybackEnded=v29PlaybackEnded;
+window.v29Stamp=v29Stamp;
+</script>
 
 </body>
 
