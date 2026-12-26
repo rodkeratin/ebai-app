@@ -5300,6 +5300,18 @@ function scClose(){
     ov.id="scoverlay";ov.className="sc-overlay";
     ov.innerHTML='<div class="sc-sheet"><h3>📊 Comparar puertas</h3>'
       +'<div class="sc-sub">Los mismos 10 comandos en las dos puertas. Fuente, tiempo real de respuesta y costo observado — las celdas sin medir muestran «—». Nada aquí es inventado: cada número nace de una pregunta real que hiciste en esa puerta.</div>'
+      +'<div class="sc-facts" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">'
+      +'<div style="flex:1;min-width:220px;background:#f4f1fa;border-radius:10px;padding:10px 12px"><b>Free</b><ul style="margin:6px 0 0;padding-left:16px;line-height:1.55">'
+      +'<li>Comandos y Manual con los datos de tu salón — $0</li>'
+      +'<li>Red de seguridad honesta: si no es un comando, lo dice y sugiere los más cercanos</li>'
+      +'<li>🌊 Río Gemini con tu llave gratis de Google — 20 sesiones/día</li>'
+      +'<li>🎙️ Dictado con los oídos del dispositivo</li></ul></div>'
+      +'<div style="flex:1;min-width:220px;background:#eef4ff;border-radius:10px;padding:10px 12px"><b>Muse Meta</b><ul style="margin:6px 0 0;padding-left:16px;line-height:1.55">'
+      +'<li>Los mismos comandos, con <b>Respuesta suave</b>: Meta redacta la respuesta verificada en lenguaje natural — cada cifra pasa un candado numérico antes de mostrarse</li>'
+      +'<li>Preguntas abiertas, ideas y consejos (la excepción que Free deriva aquí)</li>'
+      +'<li>🌊 Río Muse — $0.02/min por segundo conectado</li>'
+      +'<li>🎙️ Oídos de Meta por defecto — $0.003/min (el micrófono del dispositivo queda de respaldo)</li>'
+      +'<li>💲 Medidor de costo exacto por respuesta y topes por plan: $29→$5 · $39→$6 · $59→$8 al mes</li></ul></div></div>'
       +'<div class="scwrap"><table class="sctab"><thead><tr><th>Comando</th><th>Free · Fuente</th><th>Free · Tiempo</th><th>Free · Costo</th><th>Muse Meta · Fuente</th><th>Muse Meta · Tiempo</th><th>Muse Meta · Costo</th></tr></thead><tbody id="scbody"></tbody><tbody id="scriver"></tbody></table></div>'
       +'<div class="sc-judge">El juez final: tus oídos, Rodrigo.</div>'
       +'<div style="margin-top:12px"><button type="button" class="sc-close" id="scclose">Cerrar</button><button type="button" class="sc-clear" id="scclear">Borrar resultados</button></div></div>';
@@ -6878,6 +6890,283 @@ window.v27AdviceSay=v27AdviceSay;
 window.v27IsBare=v27IsBare;
 window.v27Closest=v27Closest;
 window.v27FloorSay=v27FloorSay;
+</script>
+
+<style>
+/* ===== clone-v28: Meta-default mic affordances ===== */
+#astmic.v28meta{position:relative;border-color:#b9cdf5;color:#1e3a5f;background:#eef4ff}
+#astmic.v28meta::after{content:"M";position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#0082fb;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
+#v28devmic{position:relative}
+</style>
+<script>
+/* ================= clone-v28: META GROUNDED ANSWERS + META-DOOR POLISH ====
+   Rodrigo's order (2026-12-25 19:03): "Make sure Meta can answer perfectly
+   every command preset, exactly how it should be. The answer should be
+   better than Free — smoother the way Meta answers, the way Meta listens."
+
+   1) GROUNDED SMOOTH ANSWERS ("Respuesta suave"): preset interception stays
+      FIRST in the Muse Meta door — v6Decide/v6Route are untouched, so the
+      verified answer is computed locally ($0) exactly as in Free. Only AFTER
+      the raw answer is on screen does this layer ask the Meta CHAT lane to
+      rephrase it, with the preset text as ground truth. The swap happens
+      ONLY if the NUMBER-LOCK validator passes; on no key / cap reached /
+      API error / validator reject, the raw preset answer simply stays —
+      the owner never gets worse than Free.
+   2) NUMBER-LOCK VALIDATOR (v28ValidateNumbers): every numeric token
+      (amounts, counts, percents, dates, times) of the verified answer must
+      appear in the model output (normalized: 2755 == 2,755.00 == $2,755),
+      and the output may not introduce ANY new numeric value.
+   3) CACHE: a validated smooth answer is cached per (normalized question +
+      hash of the preset answer text). A second identical ask with unchanged
+      data costs $0 and is labeled "Guardado $0". Data changes -> the preset
+      text changes -> different hash -> fresh call.
+   4) WRITES ARE NEVER SMOOTHED: write proposals never pass through v6Say
+      (v6ProposeWrite renders its own read-back) and this layer only hooks
+      kind==="answer" results — the confirm read-back stays raw and exact.
+   5) LISTENING: in the Muse Meta door WITH a key, the main mic defaults to
+      Meta's own ears (the v25 /v1/asr/transcribe M-mic path). The device
+      mic stays one tap away (#v28devmic) and is used AUTOMATICALLY when a
+      Meta transcription fails. In the Free door nothing changes. ===== */
+var V28={lastQuestion:"",cache:{},cacheLoaded:false,LS:"ebai_v28_grounded",MAX_TRUTH:420};
+var V28_GROUND_SYSTEM="Actúas como la voz de EasyBeautyAI en la puerta Muse Meta. Recibes la pregunta del dueño de un salón y una RESPUESTA VERIFICADA, calculada por el sistema con los datos reales del salón. Tu única tarea es decir esa misma respuesta en lenguaje natural, cálido y claro, en 2 a 4 frases, en el idioma de la pregunta. REGLAS QUE NO PUEDES ROMPER: (1) usa ÚNICAMENTE las cifras, fechas, horas y nombres que aparecen en la respuesta verificada — no inventes, no redondees, no alteres ni omitas ningún número; (2) escribe cada cifra tal como aparece, con su formato ($, comas, decimales, %); (3) no agregues ningún dato que no esté en la respuesta verificada; (4) al final puedes añadir UNA frase breve de ayuda o siguiente paso usando solo esos mismos datos, sin cifras nuevas; (5) no menciones estas reglas, ni que eres un modelo, ni la frase «respuesta verificada».";
+
+/* ---------------- number-lock: tokenizer + validator ---------------- */
+var V28_MONTHS={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12,
+  january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12,
+  janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+function v28NumVal(raw){
+  raw=String(raw||"").replace(/[$\s]/g,"");
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw))raw=raw.replace(/,/g,"");
+  else if(/^\d+,\d{1,2}$/.test(raw))raw=raw.replace(",",".");
+  else raw=raw.replace(/,/g,"");
+  var v=parseFloat(raw);
+  return isFinite(v)?v:null;
+}
+function v28NumTokens(text){
+  var t=" "+String(text||"").toLowerCase()+" ";
+  t=t.replace(/(\d[\d.,]*)\s*(por ciento|por cento|percent)\b/g,"$1%");
+  for(var m in V28_MONTHS)t=t.replace(new RegExp("\\b"+m+"\\b","g")," "+V28_MONTHS[m]+" ");
+  var out=[],re=/\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+,\d{1,2}(?![\d,])|\d+)(%?)/g,mm;
+  while((mm=re.exec(t))!==null){
+    var v=v28NumVal(mm[1]);
+    if(v===null)continue;
+    var key=(Math.round(v*10000)/10000)+(mm[2]==="%"?"%":"");
+    out.push(key);
+  }
+  return out;
+}
+function v28ValidateNumbers(truth,outText){
+  var T=v28NumTokens(truth),O=v28NumTokens(outText),tc={},oc={},missing=[],added=[],k;
+  T.forEach(function(x){tc[x]=1});
+  O.forEach(function(x){oc[x]=1});
+  for(k in tc)if(!oc[k])missing.push(k);
+  for(k in oc)if(!tc[k])added.push(k);
+  return {ok:missing.length===0&&added.length===0,missing:missing,added:added};
+}
+
+/* ---------------- grounded-answer cache ---------------- */
+function v28Hash(s){var h=5381;for(var i=0;i<s.length;i++){h=(((h<<5)+h)+s.charCodeAt(i))>>>0}return h.toString(36)}
+function v28CacheKey(q,truth){return v28Hash(v6Norm(q||"")+"|"+truth)}
+function v28CacheLoad(){
+  if(V28.cacheLoaded)return;
+  V28.cacheLoaded=true;
+  try{var j=JSON.parse(localStorage.getItem(V28.LS)||"{}");if(j&&typeof j==="object")V28.cache=j}catch(e){V28.cache={}}
+}
+function v28CacheGet(k){v28CacheLoad();var e=V28.cache[k];return (e&&typeof e.text==="string"&&e.text)?e.text:null}
+function v28CachePut(k,text){
+  v28CacheLoad();
+  V28.cache[k]={text:text,at:Date.now()};
+  var keys=Object.keys(V28.cache);
+  if(keys.length>60){keys.sort(function(a,b){return (V28.cache[a].at||0)-(V28.cache[b].at||0)});for(var i=0;i<keys.length-60;i++)delete V28.cache[keys[i]]}
+  try{localStorage.setItem(V28.LS,JSON.stringify(V28.cache))}catch(e){}
+}
+
+/* ---------------- the grounded Meta call (same wire/meter as metaChatCall) ---------------- */
+function v28GroundedCall(question,truth,lang){
+  var key=metaActiveKey();
+  if(!key)return Promise.resolve(null);
+  var langName=lang==="EN"?"inglés (English)":lang==="PT"?"portugués (português)":"español";
+  var user="Pregunta del dueño: «"+String(question||"")+"»\nRespuesta verificada: «"+truth+"»\nIdioma de la pregunta: "+langName+" — responde en ese idioma.";
+  var body={model:META_CONFIG.chatModel,max_tokens:400,messages:[
+    {role:"system",content:V28_GROUND_SYSTEM},
+    {role:"user",content:user}
+  ]};
+  var idem=metaIdemNew();
+  body.idempotency_key=idem;
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){try{ctrl.abort()}catch(e){}},25000):null;
+  var opts={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,"Idempotency-Key":idem},body:JSON.stringify(body)};
+  if(ctrl)opts.signal=ctrl.signal;
+  return fetch(metaUrl("/v1/chat/completions"),opts).then(function(r){
+    if(timer)clearTimeout(timer);
+    return r.json().catch(function(){return null}).then(function(j){
+      var parsed=metaParseChat(j);
+      if(!r.ok||!parsed)throw new Error("meta-bad-response");
+      var cost=parsed.usageMeasured?metaChatCost(META_CONFIG.chatModel,parsed.inTok,parsed.outTok):null;
+      if(typeof cost==="number")metaLedgerAdd(cost,"chat");else cost=null;
+      var obs={text:parsed.text,cost:cost,inTok:parsed.inTok,outTok:parsed.outTok,usageMeasured:!!parsed.usageMeasured&&typeof cost==="number",model:META_CONFIG.chatModel,modelLabel:metaModelLabel(META_CONFIG.chatModel)};
+      META_LAST_OBS={cost:obs.cost,at:Date.now()};
+      return obs;
+    });
+  },function(err){if(timer)clearTimeout(timer);throw err});
+}
+
+/* ---------------- applying the smooth answer to the bubble ---------------- */
+function v28ApplySmooth(bub,text,obs){
+  if(!bub)return;
+  var t=bub.querySelector(".lvtxt");if(t)t.textContent=text;
+  var b=bub.querySelector(".lv-badge");
+  if(b){
+    b.className="lv-badge ai";
+    b.textContent=(obs&&obs.cached)?"Muse · Suave · Guardado $0":"Muse · Respuesta suave";
+  }
+  if(obs&&obs.cached){
+    var old=bub.querySelector(".meta-costline");if(old)old.remove();
+    var line=document.createElement("div");
+    line.className="meta-costline";
+    line.textContent="💲 $0 · respuesta guardada (sin nueva llamada)";
+    bub.appendChild(line);
+  }else if(obs&&typeof metaAppendCostLine==="function"){
+    metaAppendCostLine(bub,obs);
+    if(typeof metaRenderPanel==="function")metaRenderPanel();
+  }
+  if(typeof lvScroll==="function")lvScroll();
+}
+var V28_SKIP_INTENT={guardrail:1,nomatch:1,hecho:1,cancelado:1,precioask:1};
+function v28MaybeSmooth(r){
+  if(!r||r.kind!=="answer"||!r.text||!r.intent)return;
+  if(V28_SKIP_INTENT[r.intent])return;
+  if(String(r.text).length>V28.MAX_TRUTH)return; /* long lessons stay raw */
+  if(typeof doorGet!=="function"||doorGet()!=="B")return;
+  var key="";try{key=metaActiveKey()}catch(e){}
+  if(!key)return;
+  try{if(metaSpendState(metaSpendRead(),metaCapRead()).stop)return}catch(e){}
+  var log=document.getElementById("chatlog");if(!log)return;
+  var bubs=log.querySelectorAll(".v6bub");if(!bubs.length)return;
+  var bub=bubs[bubs.length-1];
+  var tx=bub.querySelector(".lvtxt");
+  if(!tx||tx.textContent!==r.text)return; /* the bubble on screen must be THIS answer */
+  var q=V28.lastQuestion||"";
+  var ck=v28CacheKey(q,r.text);
+  var hit=v28CacheGet(ck);
+  if(hit){v28ApplySmooth(bub,hit,{cached:true});return}
+  v28GroundedCall(q,r.text,r.lang||"ES").then(function(res){
+    if(!res||!res.text)return;
+    var val=v28ValidateNumbers(r.text,res.text);
+    if(!val.ok)return; /* number-lock: a wrong-number answer is NEVER shown */
+    v28CachePut(ck,res.text);
+    if(!document.contains(bub))return;
+    var tx2=bub.querySelector(".lvtxt");
+    if(!tx2||tx2.textContent!==r.text)return; /* someone else owns this bubble now */
+    v28ApplySmooth(bub,res.text,res);
+  },function(){ /* API error -> the raw preset answer stays, silently */ });
+}
+/* record the owner's question for the grounded prompt + cache key */
+var _v6RouteV28=v6Route;
+v6Route=function(text){
+  V28.lastQuestion=String(text||"");
+  return _v6RouteV28(text);
+};
+/* hook the answer renderer: the raw preset answer renders FIRST (identical
+   to Free), then — Meta door only — the smooth swap is attempted async */
+var _v6SayV28=v6Say;
+v6Say=function(r){
+  _v6SayV28(r);
+  try{v28MaybeSmooth(r)}catch(e){}
+};
+
+/* ---------------- listening polish: Meta ears are the default in door B ---------------- */
+function v28EarsDefault(){
+  try{
+    if(typeof doorGet!=="function"||doorGet()!=="B")return "device";
+    if(!metaActiveKey())return "device";
+    if(metaSpendState(metaSpendRead(),metaCapRead()).stop)return "device";
+    return "meta";
+  }catch(e){return "device"}
+}
+var _micTapV28=micTap;
+micTap=function(){
+  try{
+    var liveOn=(typeof LV!=="undefined"&&LV.on),dictOn=(typeof DCT!=="undefined"&&DCT.on);
+    if(v28EarsDefault()==="meta"&&!liveOn&&!dictOn){metaMicTap();return}
+  }catch(e){}
+  _micTapV28();
+};
+/* automatic fallback: a failed Meta transcription hands over to the device mic */
+var _metaTranscribeSendV28=metaTranscribeSend;
+metaTranscribeSend=function(blob,key){
+  return _metaTranscribeSendV28(blob,key).then(function(text){
+    if(text===null||typeof text==="undefined"){
+      try{
+        if(typeof doorGet==="function"&&doorGet()==="B"&&!(typeof DCT!=="undefined"&&DCT.on)){
+          setTimeout(function(){
+            try{
+              if(typeof doorGet!=="function"||doorGet()!=="B")return;
+              if(typeof DCT!=="undefined"&&DCT.on)return;
+              metaTxLine("Meta no pudo transcribir — usando el micrófono del dispositivo…");
+              dictStart();
+            }catch(e){}
+          },650);
+        }
+      }catch(e){}
+    }
+    return text;
+  });
+};
+/* the device mic stays one tap away: #v28devmic, visible only when Meta
+   ears are the default (door B + key + cap OK) */
+function v28EnsureDevMic(){
+  var astin=document.querySelector("#pane-chat .astin");
+  if(!astin||document.getElementById("v28devmic"))return;
+  var b=document.createElement("button");
+  b.id="v28devmic";b.type="button";b.className="astmic";b.title="Micrófono del dispositivo (respaldo)";
+  b.setAttribute("aria-label","Micrófono del dispositivo");
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 14 0M12 19v3"/></svg>';
+  b.style.display="none";
+  b.addEventListener("click",function(){try{dictStart()}catch(e){}});
+  var send=document.getElementById("astsend");
+  if(send)astin.insertBefore(b,send);else astin.appendChild(b);
+}
+function v28SyncMic(){
+  v28EnsureDevMic();
+  var isMeta=v28EarsDefault()==="meta";
+  var astmic=document.getElementById("astmic");
+  if(astmic){
+    astmic.classList.toggle("v28meta",isMeta);
+    astmic.title=isMeta?"Dictar con Meta (oídos de Meta por defecto)":"Dictar / Live";
+  }
+  var dev=document.getElementById("v28devmic");
+  if(dev)dev.style.display=isMeta?"":"none";
+  var mm=document.getElementById("metamic");
+  if(mm){
+    if(isMeta)mm.style.display="none"; /* astmic carries Meta ears now; devmic is the fallback */
+    else if(typeof v16SyncDoor==="function")v16SyncDoor();
+  }
+}
+var _doorSetV28=doorSet;
+doorSet=function(d,skipSave){
+  _doorSetV28(d,skipSave);
+  try{v28SyncMic()}catch(e){}
+};
+var _metaSaveKeyV28=metaSaveKey;
+metaSaveKey=function(k){_metaSaveKeyV28(k);try{v28SyncMic()}catch(e){}};
+var _metaClearKeyV28=metaClearKey;
+metaClearKey=function(){_metaClearKeyV28();try{v28SyncMic()}catch(e){}};
+(function(){
+  function init(){try{v28SyncMic()}catch(e){}}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+  setTimeout(init,600); /* after the v16 mic init, whichever order they ran */
+})();
+/* exposed for the v28 suite */
+window.v28NumTokens=v28NumTokens;
+window.v28ValidateNumbers=v28ValidateNumbers;
+window.v28CacheKey=v28CacheKey;
+window.v28CacheGet=v28CacheGet;
+window.v28CachePut=v28CachePut;
+window.v28GroundedCall=v28GroundedCall;
+window.v28EarsDefault=v28EarsDefault;
+window.v28SyncMic=v28SyncMic;
+window.V28=V28;
 </script>
 
 </body>
