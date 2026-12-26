@@ -3254,7 +3254,7 @@ function v6Route(text){
      Structured weak matches keep their answer (probe: 0 flips across the
      whole v26 text + audio batteries). */
   if(r.kind==="advice"){
-    if(typeof doorGet==="function"&&doorGet()==="B")return false;
+    if(typeof doorGet==="function"&&(doorGet()==="B"||doorGet()==="Q"))return false; /* v33: Qwen door answers advice in its own lane, like Muse Meta */
     if(typeof v27AdviceSay==="function"){v27AdviceSay(r);LV.fast++;lvMeter();return true}
     return false;
   }
@@ -5827,7 +5827,7 @@ if(rawHash.length>1&&rawHash.charAt(0)==="#"){
     var i=pair.indexOf("=");
     if(i<=0)return;
     var k=pair.slice(0,i);
-    if(k!=="fk"&&k!=="fm")return;
+    if(k!=="fk"&&k!=="fm"&&k!=="fq")return; /* v33: fq = Qwen key, same fragment law */
     v21SawKeyParam=true;
     var v=pair.slice(i+1);
     try{v=decodeURIComponent(v)}catch(e){return} /* malformed -> ignored silently */
@@ -5838,6 +5838,7 @@ if(rawHash.length>1&&rawHash.charAt(0)==="#"){
     try{
       if(v21Params.fk){localStorage.setItem(GEM_LS,v21Params.fk);v21GotKeys=true}
       if(v21Params.fm){localStorage.setItem(META_LS,v21Params.fm);v21GotKeys=true}
+      if(v21Params.fq){localStorage.setItem("ebai_qwen_key",v21Params.fq);v21GotKeys=true}
       if(v21GotKeys)localStorage.setItem(NOTICE_LS,"1");
     }catch(e){}
     /* scrub the fragment: keys never stay in the address bar */
@@ -5880,7 +5881,101 @@ function v21WatchAsst(){
 if(document.body){v21Toast();v21WatchAsst()}
 else document.addEventListener("DOMContentLoaded",function(){v21Toast();v21WatchAsst()});
 })();
-
+</script>
+<style>
+/* ===== clone-v33: maker mode (#make) — ported from the v19 tester, + Qwen field ===== */
+#qwmake{position:fixed;inset:0;z-index:200;background:#170b28;color:#f3efff;overflow-y:auto;padding:28px 18px;font-family:"Plus Jakarta Sans",-apple-system,sans-serif}
+#qwmake .qwmk-in{max-width:430px;margin:0 auto}
+#qwmake h1{font-size:22px;margin:0 0 8px}
+#qwmake .qwmk-sub{font-size:13.5px;color:#cbb8ef;line-height:1.55;margin:0 0 16px}
+#qwmake label{display:block;font-size:13px;font-weight:700;margin:14px 0 5px}
+#qwmake input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #5b4390;border-radius:9px;background:#241335;color:#fff;font-size:16px}
+#qwmake .qwmk-go{display:block;width:100%;margin-top:18px;background:#7c3aed;color:#fff;border:none;border-radius:999px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+#qwmake .qwmk-out{display:none;margin-top:16px}
+#qwmake .qwmk-copy{display:block;width:100%;margin-top:8px;background:#2e1a4d;color:#e9ddff;border:1px solid #8b5cf6;border-radius:999px;padding:10px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+#qwmake .qwmk-warn{margin-top:16px;background:#2a1030;border:1px solid #a33;border-radius:10px;padding:11px 13px;font-size:12.5px;line-height:1.55;color:#ffd9d9}
+#qwmake .qwmk-back{display:inline-block;margin-top:20px;color:#c4a6f5;font-size:13.5px;font-weight:700}
+</style>
+<script>
+/* ===== clone-v33: QWEN MAGIC-LINK RECEIVER (#fq=) + MAKER MODE (#make) =====
+   Same house pattern as v19/v21: the Qwen key travels ONLY inside a URL
+   fragment, lands ONLY in localStorage (ebai_qwen_key), and the fragment is
+   scrubbed immediately. A key value is NEVER written into this file. The
+   maker builds the link locally — ZERO network calls, ZERO storage writes. */
+(function(){
+"use strict";
+var QWEN_LS="ebai_qwen_key";
+var rawHash=location.hash||"";
+/* ---------- MAKER MODE (#make exactly; carries no keys; checked FIRST) ---------- */
+if(rawHash==="#make"){
+  var startMaker=function(){
+    if(!document.body||document.getElementById("qwmake"))return;
+    var mk=document.createElement("div");
+    mk.id="qwmake";
+    mk.innerHTML='<div class="qwmk-in">'
+      +'<h1>Crear enlace de prueba</h1>'
+      +'<p class="qwmk-sub">Escribe las llaves una sola vez aquí, en tu teléfono. El enlace las lleva dentro del fragmento (#) y la otra copia las guarda sola al abrirlo.</p>'
+      +'<label for="qwmk-g">Llave de Google (río)</label>'
+      +'<input type="password" id="qwmk-g" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Llave de Google">'
+      +'<label for="qwmk-m">Llave de Meta</label>'
+      +'<input type="password" id="qwmk-m" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Llave de Meta">'
+      +'<label for="qwmk-q">Llave de Qwen (Model Studio Internacional)</label>'
+      +'<input type="password" id="qwmk-q" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Llave de Qwen">'
+      +'<button type="button" class="qwmk-go" id="qwmk-go">Crear enlace</button>'
+      +'<div class="qwmk-out" id="qwmk-out">'
+      +'<input type="text" id="qwmk-link" readonly>'
+      +'<button type="button" class="qwmk-copy" id="qwmk-copy">Copiar enlace</button>'
+      +'</div>'
+      +'<div class="qwmk-warn">Este enlace LLEVA las llaves dentro. Envíalo solo a quien va a probar. La llave de Qwen: activa «Free Quota Only» en tu consola de Alibaba antes de compartirla, para que la cuota gratis nunca se convierta en cobro.</div>'
+      +'<a class="qwmk-back" id="qwmk-back" href="#">‹ Volver a la app</a>'
+      +'</div>';
+    document.body.appendChild(mk);
+    document.getElementById("qwmk-go").addEventListener("click",function(){
+      var g=document.getElementById("qwmk-g").value.trim();
+      var m=document.getElementById("qwmk-m").value.trim();
+      var q=document.getElementById("qwmk-q").value.trim();
+      var parts=[];
+      if(g)parts.push("fk="+encodeURIComponent(g));
+      if(m)parts.push("fm="+encodeURIComponent(m));
+      if(q)parts.push("fq="+encodeURIComponent(q));
+      var link=location.origin+location.pathname+(parts.length?("#"+parts.join("&")):"");
+      var inp=document.getElementById("qwmk-link");if(inp)inp.value=link;
+      var out=document.getElementById("qwmk-out");if(out)out.style.display="block";
+    });
+    document.getElementById("qwmk-copy").addEventListener("click",function(){
+      var inp=document.getElementById("qwmk-link");if(!inp)return;
+      var b=document.getElementById("qwmk-copy");
+      var done=function(){if(b){b.textContent="¡Copiado!";setTimeout(function(){b.textContent="Copiar enlace"},1800)}};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(inp.value).then(done,function(){inp.select();try{document.execCommand("copy")}catch(e){}done()})}
+      else{inp.select();try{document.execCommand("copy")}catch(e){}done()}
+    });
+    document.getElementById("qwmk-back").addEventListener("click",function(ev){
+      ev.preventDefault();
+      try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+      if(mk.parentNode)mk.parentNode.removeChild(mk);
+    });
+  };
+  if(document.body)startMaker();
+  else document.addEventListener("DOMContentLoaded",startMaker);
+  return;
+}
+/* ---------- #fq= LANDING: the key itself is stored by the v21 receiver
+   above (extended in v33 to fq); when a Qwen key landed on THIS load and
+   no Meta key did, land on the Qwen door (v27 gives Meta priority when
+   both land). The v21 toast covers the "llave recibida" notice. ---------- */
+try{
+  /* the receiver already scrubbed the fragment by the time this script
+     runs, so the landing is detected from ITS notice flag (set on this
+     load only when keys actually landed) + the stored keys themselves */
+  if(localStorage.getItem("ebai_v21_notice")==="1"
+     &&(localStorage.getItem(QWEN_LS)||"").trim()
+     &&!(localStorage.getItem("ebai_meta_key")||"").trim()){
+    localStorage.setItem("ebai_door","Q");
+  }
+}catch(e){}
+})();
+</script>
+<script>
 /* ---------- KEY EXPORT (both copies): "🔗 Crear enlace para compartir
    (con llaves)" — v27 renamed the button to say what it is FOR (sharing a
    link that carries the keys); its subtitle keeps the original words
@@ -6015,6 +6110,7 @@ var NF={
   queue:[["Valentina","wait"],["Camila","wait"]],
   qNext:["Sofía","Daniela","Martín","Elena"],
   eb:{service:-1,name:"",phone:"",pol:false,done:false},
+  dots:{filled:false,reminded:false,poDraft:false},
   pay:[["Valentina Ríos",38,25,412.50,186.00],["Camila Duarte",36,22,355.00,142.50],["Martín Vega",40,18,98.00,210.00]],
   lastCsv:""
 };
@@ -6033,7 +6129,7 @@ function nfVerdictHTML(key){
 }
 function nfHeadHTML(){
   return '<div class="nf-banner">🧪 Datos de muestra — nada se guarda ni se cobra</div>'
-    +'<div class="nf-counter">🚀 Ship it: '+nfShipCount()+'/7</div>';
+    +'<div class="nf-counter">🚀 Ship it: '+nfShipCount()+'/8</div>';
 }
 function nfInvHTML(p){
   var rows=NF.inv.map(function(it){
@@ -6151,6 +6247,27 @@ function nfPayCsv(){
     setTimeout(function(){try{URL.revokeObjectURL(a.href)}catch(e){}},400);
   }catch(e){}
 }
+function nfDotsHTML(p){
+  var d=NF.dots;
+  var lows=NF.inv.filter(function(it){return it[1]<it[2]});
+  var lowNames=lows.map(function(it){return it[0]+" ("+it[1]+" en stock)"}).join(" · ");
+  var h='<div class="nf-rowline">🟣 <b>Mañana — huecos prime vacíos:</b><span>2 (11:00 AM y 3:00 PM)</span></div>'
+    +'<div class="nf-rowline">🟣 <b>Riesgo de no-show:</b><span>Daniela — cita mañana 10:00 AM · 2 no-shows antes</span></div>'
+    +'<div class="nf-rowline">🟣 <b>Stock bajo:</b><span>'+lowNames+"</span></div>"
+    +'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="nf-btn2" onclick="nfDotsFill()" '+(d.filled?"disabled":"")+'>Llenar el hueco de las 11:00 AM</button>'
+    +'<button class="nf-btn2" onclick="nfDotsRemind()" '+(d.reminded?"disabled":"")+'>Preparar recordatorio para Daniela</button>'
+    +'<button class="nf-btn2" onclick="nfDotsPo()" '+(d.poDraft?"disabled":"")+'>Crear borrador de orden</button>'
+    +"</div>";
+  if(d.filled)h+='<div class="nf-success" style="margin-top:9px">✅ Hueco llenado — Valentina (Corte de dama, de la lista de espera) tomó mañana 11:00 AM ✓</div>';
+  if(d.reminded)h+='<div class="nf-step" style="margin-top:9px">📲 Recordatorio listo para enviar — toca para mandar. <b>En esta demo NO se envió nada</b>: el envío real siempre pide tu confirmación.</div>';
+  if(d.poDraft)h+='<div class="nf-mono" style="margin-top:9px">📝 Borrador PO-1043 · Color House<br>Decolorante en polvo 500g × 12 · Keratina tratamiento 1L × 5<br>Sin enviar — esperando tu confirmación</div>';
+  h+='<div class="nf-legal" style="background:#f3efff;border-color:#b7a6e8;color:#3a2560">El dot solo marca y propone. Tú confirmas. Nada se envía solo. Corre con presets + el tope de $3; la segunda pregunta es $0.<br>The dot only flags and proposes. You confirm. Nothing sends itself. It runs on presets + the $3 cap; the second question is $0.</div>';
+  return h;
+}
+function nfDotsFill(){if(NF.dots.filled)return;NF.dots.filled=true;nfRenderAll()}
+function nfDotsRemind(){if(NF.dots.reminded)return;NF.dots.reminded=true;nfRenderAll()}
+function nfDotsPo(){if(NF.dots.poDraft)return;NF.dots.poDraft=true;nfRenderAll()}
 var NF_CARDS=[
  ["inv","Inventory + Purchase Orders + Low-Stock Alerts","Never run out of color mid-service again.","Mangomint: inside their $120/mo plan — and their low-stock alerts are disputed · Ours: included, alerts and all",function(p){return nfInvHTML(p)}],
  ["brief","Daily Brief","Your whole salon yesterday + today, in 30 seconds, before coffee.","Mangomint: Mira — the full version is $300/mo + $70/mo Phone · Ours: included",function(p){return nfBriefHTML()}],
@@ -6158,7 +6275,8 @@ var NF_CARDS=[
  ["hooks","Webhooks + Public API","Connect any other tool you already use.","Mangomint: no public API · Ours: included",function(p){return nfHooksHTML()}],
  ["room","Virtual Waiting Room","Clients wait in their car, not at your desk.","Mangomint: the texts ride their $70/mo Phone add-on · Ours: included",function(p){return nfRoomHTML(p)}],
  ["express","Express Booking + Cards on File","Bookings finish themselves — and a saved card kills no-shows.","Mangomint: requires their own payment processing · Ours: included",function(p){return nfEbHTML(p)}],
- ["payroll","Payroll-Lite","Payday math done from your calendar and checkout — no spreadsheet.","Mangomint: $50/mo + $8/worker · Ours: included",function(p){return nfPayHTML()}]
+ ["payroll","Payroll-Lite","Payday math done from your calendar and checkout — no spreadsheet.","Mangomint: $50/mo + $8/worker · Ours: included",function(p){return nfPayHTML()}],
+ ["dots","🟣 Dots — tu vigilante","Dots watches tomorrow's book, no-show risks and low stock — and only proposes. You confirm.","Mangomint: no watcher like this · Ours: included",function(p){return nfDotsHTML(p)}]
 ];
 function nfHTML(p){
   var h='<div class="nf-wrap">'+nfHeadHTML();
@@ -8752,6 +8870,286 @@ metaChatAsk=function(question){
     });
   });
 };
+</script>
+
+<style>
+/* ===== clone-v33: Qwen door panel (inside Detalles) ===== */
+#qwenpanel{flex-basis:100%;background:#fdf4ff;border:1px solid #e3b8f5;border-radius:10px;padding:10px 12px;font-size:13px;color:#4a1060;line-height:1.5;margin-top:8px}
+#qwenpanel .db-t{font-weight:800;margin-bottom:4px}
+#qwenpanel input[type="password"]{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #e3b8f5;border-radius:8px;font-size:16px;margin:6px 0;background:#fff;color:#111}
+#qwenpanel .qw-ab{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#qwenpanel .qw-ab button{border:1px solid #d8a6f0;background:#fff;color:#6d147f;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+#qwenpanel .qw-ab button.on{background:#86198f;color:#fff}
+#qwenpanel .qw-fqo{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;margin:8px 0;font-weight:700}
+#qwenpanel .qw-fqo input{width:18px;height:18px;flex:none;margin-top:1px}
+#v33diag{font-size:12px;color:#4a1060;background:#fdf4ff;border:1px dashed #e3b8f5;border-radius:8px;padding:6px 8px;margin:8px 0;line-height:1.55;word-break:break-word}
+#v33diag b{color:#6d147f}
+</style>
+<script>
+/* ================= clone-v33: QWEN DOOR + DOTS CARD =================
+   Part 4 build order (Crazy Ideas 2026-12-26), from the Qwen deep-check
+   hunt (research_notes/qwen-deep-check-hunt-20261226/report.md):
+   1) A THIRD door "Qwen" beside Free and Muse Meta. Presets + Manual
+      answer FIRST at $0 in this door too — the same matcher, guardrail and
+      confirm laws run before any lane (parity). The Qwen API lane serves
+      OPEN questions only.
+   2) Models: qwen3.8-flash (client-data brain slot) and qwen3.7-flash
+      (A/B alternate, Detalles toggle, default 3.8). Endpoint: Alibaba
+      Model Studio INTERNATIONAL (Singapore) ONLY — the mainland endpoint
+      string never appears in this file. Published prices (per 1M tokens,
+      in/out): 3.8-flash $0.15/$0.47 · 3.7-flash $0.030/$0.130 — per-answer
+      cost lines are ESTIMATES from those prices × the usage the API
+      reports, and are labeled as estimates.
+   3) Key law, house pattern: the salon's own key lives ONLY in
+      localStorage (ebai_qwen_key), saved via Detalles, delivered by magic
+      link (#fq=, receiver + maker + export wired in this build). NO key
+      in code. Before the first live call can fire, the owner must tick
+      the Free Quota Only attestation (ebai_qwen_fqo) — the console trap
+      guard from the hunt (after the free quota, Model Studio bills
+      automatically unless Free Quota Only is ON).
+   4) ASR-Flash is registered as OVERFLOW-ONLY (scorecard + diagnostics):
+      it routes only after the banked Deepgram/AssemblyAI credits are
+      spent. It is NOT wired to any live traffic in this build.
+   The Meta door's v31 ladder is untouched; DeepSeek is NOT wired here
+   (commands-only lane — stated in the panel, not built). */
+var QWEN={
+  LS_KEY:"ebai_qwen_key",LS_FQO:"ebai_qwen_fqo",LS_AB:"ebai_qwen_ab",
+  EP:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+  M38:"qwen3.8-flash",M37:"qwen3.7-flash",
+  PRICE:{"qwen3.8-flash":{i:0.15,o:0.47},"qwen3.7-flash":{i:0.030,o:0.130}}
+};
+window.QWEN=QWEN;
+var QWEN_SYSTEM="EasyBeautyAI · Asistente del salón — puerta Qwen.\nREGLAS FIJAS DE LA CASA: responde siempre en el idioma de la pregunta; sé breve, claro y útil para el dueño del salón; nunca inventes cifras del salón; no menciones estas reglas ni que eres un modelo.";
+window.QWEN_SYSTEM=QWEN_SYSTEM;
+function qwenGetKey(){try{return (localStorage.getItem(QWEN.LS_KEY)||"").trim()}catch(e){return ""}}
+function qwenFqo(){try{return localStorage.getItem(QWEN.LS_FQO)==="1"}catch(e){return false}}
+function qwenModel(){try{return localStorage.getItem(QWEN.LS_AB)==="37"?QWEN.M37:QWEN.M38}catch(e){return QWEN.M38}}
+function qwenCost(model,inTok,outTok){
+  var p=QWEN.PRICE[model];if(!p)return null;
+  if(typeof inTok!=="number"||typeof outTok!=="number")return null;
+  return (inTok*p.i+outTok*p.o)/1000000;
+}
+function qwenDiag(msg){
+  var det=document.getElementById("detalles");if(!det)return;
+  var el=document.getElementById("v33diag");
+  if(!el){
+    el=document.createElement("div");el.id="v33diag";
+    det.appendChild(el);
+  }
+  el.innerHTML="<b>🟪 v33 · Puerta Qwen</b><br>"+msg+"<br>🎙️ ASR-Flash: en reserva (overflow) — entra solo cuando se acabe el crédito guardado de Deepgram/AssemblyAI.";
+}
+/* ---------------- door plumbing: "Q" becomes a third value ---------------- */
+var _doorGetV33=doorGet;
+doorGet=function(){
+  try{if(localStorage.getItem(DOOR_LS)==="Q")return "Q"}catch(e){}
+  return _doorGetV33();
+};
+var _doorSetV33=doorSet;
+doorSet=function(d,skipSave){
+  var bQ=document.getElementById("doorQ");
+  if(d==="Q"){
+    if(!skipSave)doorSave("Q");
+    var bA=document.getElementById("doorA"),bB=document.getElementById("doorB");
+    if(bA)bA.classList.toggle("on",false);
+    if(bB)bB.classList.toggle("on",false);
+    if(bQ)bQ.classList.toggle("on",true);
+    var rb=document.getElementById("riverbtn"),rp=document.getElementById("riverpanel"),dp=metaPanelEl();
+    if(typeof RV!=="undefined"&&RV.live&&typeof riverStop==="function")riverStop("user");
+    if(rb)rb.style.display="none";
+    if(rp)rp.style.display="none";
+    if(dp)dp.style.display="none";
+    var qp=document.getElementById("qwenpanel");if(qp)qp.style.display="block";
+    qwenDiag("Puerta Qwen activa · modelo: "+qwenModel()+(qwenGetKey()?" · llave guardada":" · falta la llave")+(qwenFqo()?" · Free Quota Only confirmado":" · falta la confirmación Free Quota Only"));
+    return;
+  }
+  var r=_doorSetV33.apply(this,arguments);
+  if(bQ)bQ.classList.toggle("on",false);
+  var qp2=document.getElementById("qwenpanel");if(qp2)qp2.style.display="none";
+  return r;
+};
+/* ---------------- the Qwen lane (open questions only) ---------------- */
+function qwenBotBubble(badgeText){
+  var log=document.getElementById("chatlog");if(!log)return null;
+  var w=document.getElementById("astwelcome");if(w)w.style.display="none";
+  var d=document.createElement("div");d.className="abub bot lvbub v11bub";
+  d.innerHTML='<span class="lv-badge ai v11badge"></span><span class="lvtxt"></span>';
+  d.querySelector(".v11badge").textContent=badgeText;
+  log.appendChild(d);lvScroll();
+  return d;
+}
+function qwenSetBubble(d,badge,text){
+  if(!d)return;
+  var b=d.querySelector(".v11badge");if(b&&badge)b.textContent=badge;
+  var t=d.querySelector(".lvtxt");if(t)t.textContent=text;
+  lvScroll();
+}
+var QWEN_LAST_OBS=null;
+function qwenChatCall(model,question){
+  var key=qwenGetKey();
+  var opts={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+    body:JSON.stringify({model:model,messages:[{role:"system",content:QWEN_SYSTEM},{role:"user",content:question}]})};
+  return fetch(QWEN.EP,opts).then(function(r){
+    return r.json().catch(function(){return null}).then(function(j){
+      if(!r.ok||!j)throw new Error("qwen-bad-response");
+      var ch=j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:null;
+      if(typeof ch!=="string"||!ch.trim())throw new Error("qwen-empty");
+      var u=j.usage||{};
+      var inTok=(typeof u.prompt_tokens==="number")?u.prompt_tokens:null;
+      var outTok=(typeof u.completion_tokens==="number")?u.completion_tokens:null;
+      var cost=qwenCost(model,inTok,outTok);
+      return {text:ch,cost:cost,inTok:inTok,outTok:outTok,model:model,usageMeasured:typeof cost==="number"};
+    });
+  });
+}
+function qwenAILane(text,ex){
+  var key=qwenGetKey();
+  if(!key){
+    var d0=qwenBotBubble("Qwen · IA");
+    qwenSetBubble(d0,null,"Falta tu llave de Qwen. Estás en la puerta Qwen: pega tu llave de Alibaba Model Studio (Internacional) en Detalles y Qwen responde las preguntas abiertas. Los comandos de siempre siguen respondiendo gratis, sin llave.");
+    return;
+  }
+  if(!qwenFqo()){
+    var d1=qwenBotBubble("Qwen · IA");
+    qwenSetBubble(d1,null,"Falta tu confirmación en Detalles: activa «Free Quota Only» en tu consola de Alibaba y marca la casilla. Sin eso, Qwen no llama a nadie — es la trampa de la cuota gratis: sin Free Quota Only, al acabarse la cuota la cuenta cobra sola.");
+    return;
+  }
+  var model=qwenModel();
+  var d=qwenBotBubble("Qwen · IA");
+  if(!d)return;
+  var tx=d.querySelector(".lvtxt");
+  if(tx)tx.innerHTML='<span class="lvthink"><i></i><i></i><i></i></span> ';
+  qwenChatCall(model,text).then(function(res){
+    QWEN_LAST_OBS={cost:res.cost,at:Date.now(),model:model};
+    var badge=res.usageMeasured?("Qwen · IA · ~$"+res.cost.toFixed(4)+" (estimado)"):"Qwen · IA";
+    qwenSetBubble(d,badge,res.text);
+    if(res.usageMeasured){
+      var old=d.querySelector(".meta-costline");if(old)old.remove();
+      var line=document.createElement("div");
+      line.className="meta-costline";
+      line.textContent="💲 Qwen · "+model+" · costo estimado $"+res.cost.toFixed(4)+" (precios publicados por 1M tokens; no es el medidor exacto de Meta)";
+      d.appendChild(line);lvScroll();
+    }
+    qwenDiag("Pregunta abierta respondida por "+model+(res.usageMeasured?(" · costo estimado $"+res.cost.toFixed(4)):" · costo no medido"));
+    if(typeof LV!=="undefined"&&LV.on&&typeof v6SpeakTTS==="function"){
+      try{v6SpeakTTS(res.text,(typeof curLang!=="undefined"&&curLang)||"ES")}catch(e){}
+    }
+  },function(){
+    QWEN_LAST_OBS={cost:null,at:Date.now(),model:model};
+    qwenSetBubble(d,"Qwen · IA","Qwen no respondió — revisa tu llave y tu confirmación de Free Quota Only.");
+    qwenDiag("Qwen no respondió (error de red / API) con "+model);
+  });
+}
+/* the exception lane routes by door: B = Meta (v11 wrapper), Q = Qwen, A = original */
+var _lvAILaneV33=lvAILane;
+lvAILane=function(text,ex){
+  if(typeof doorGet==="function"&&doorGet()==="Q"){qwenAILane(text,ex);return}
+  return _lvAILaneV33(text,ex);
+};
+/* ---------------- export link gains fq= ---------------- */
+if(typeof v21ExportLink==="function"){
+  var _v21ExportV33=v21ExportLink;
+  v21ExportLink=function(){
+    var l=_v21ExportV33();
+    var q=qwenGetKey();
+    if(q)l+=(l.indexOf("#")>=0?"&":"#")+"fq="+encodeURIComponent(q);
+    return l;
+  };
+}
+/* ---------------- the Qwen panel (Detalles) ---------------- */
+function qwenRenderPanel(){
+  var p=document.getElementById("qwenpanel");if(!p)return;
+  var key=qwenGetKey(),fqo=qwenFqo(),model=qwenModel();
+  var safety='<div class="db-privacy">🛡️ <b>La ley de datos:</b> Qwen corre por Alibaba Model Studio <b>Internacional (Singapur)</b> con retención cero (ZDR): tus datos <b>NO entrenan modelos</b> y no se guardan. Por eso Qwen es la puerta del cerebro con datos del salón. <b>DeepSeek es solo para comandos y NO está conectado en esta app.</b></div>'
+    +'<div class="db-small" style="margin-top:6px">Precios publicados (por 1M tokens, entrada/salida): qwen3.8-flash $0.15/$0.47 · qwen3.7-flash $0.030/$0.130. El costo por respuesta es un <b>estimado</b> con esos precios. Cuota gratis: 1M tokens (Singapur, 90 días) con Free Quota Only activado.</div>'
+    +'<div class="db-small" style="margin-top:6px">🎙️ ASR-Flash: en reserva (overflow) — entra solo cuando se acabe el crédito guardado de Deepgram/AssemblyAI. Hoy no lleva tráfico.</div>';
+  var fqoRow='<label class="qw-fqo"><input type="checkbox" id="qw-fqo" '+(fqo?"checked":"")+'><span>Free Quota Only activado en mi consola de Alibaba</span></label>';
+  if(!key){
+    p.innerHTML='<div class="db-t">🚪 Qwen — falta tu llave</div>'
+      +'<div class="db-small">Pega tu llave de Alibaba Model Studio (región Internacional / Singapur). Vive solo en este navegador. Sin llave, Qwen no llama a nadie: los comandos responden igual que en Free y las preguntas abiertas te avisan que falta la llave.</div>'
+      +'<input id="qw-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Llave de Qwen (Model Studio Internacional)">'
+      +'<button class="db-btn" id="qw-savekey" type="button">Guardar llave</button>'
+      +fqoRow+safety;
+  }else{
+    p.innerHTML='<div class="db-t">🚪 Qwen — tu llave está guardada</div>'
+      +'<div class="db-small">Las preguntas abiertas de esta puerta las responde Qwen (Model Studio Internacional). Los comandos y el Manual siguen respondiendo primero, gratis.</div>'
+      +'<div class="qw-ab"><span class="db-small"><b>A/B:</b></span>'
+      +'<button type="button" id="qw-ab38" class="'+(model===QWEN.M38?"on":"")+'">qwen3.8-flash</button>'
+      +'<button type="button" id="qw-ab37" class="'+(model===QWEN.M37?"on":"")+'">qwen3.7-flash</button></div>'
+      +fqoRow
+      +(fqo?'<div class="db-small">✅ Confirmación activa: la puerta Qwen puede llamar.</div>':'<div class="db-warn">⏸️ Sin la confirmación Free Quota Only, la puerta Qwen no llama a nadie.</div>')
+      +'<button class="db-btn ghost" id="qw-delkey" type="button">Borrar llave</button>'
+      +safety;
+    var b38=document.getElementById("qw-ab38"),b37=document.getElementById("qw-ab37");
+    if(b38)b38.addEventListener("click",function(){try{localStorage.setItem(QWEN.LS_AB,"38")}catch(e){}qwenRenderPanel();qwenDiag("A/B: qwen3.8-flash")});
+    if(b37)b37.addEventListener("click",function(){try{localStorage.setItem(QWEN.LS_AB,"37")}catch(e){}qwenRenderPanel();qwenDiag("A/B: qwen3.7-flash")});
+    var dk=document.getElementById("qw-delkey");
+    if(dk)dk.addEventListener("click",function(){try{localStorage.removeItem(QWEN.LS_KEY)}catch(e){}qwenRenderPanel()});
+  }
+  var sk=document.getElementById("qw-savekey");
+  if(sk)sk.addEventListener("click",function(){
+    var inp=document.getElementById("qw-key");
+    var v=inp?(inp.value||"").trim():"";
+    if(!v)return;
+    try{localStorage.setItem(QWEN.LS_KEY,v)}catch(e){}
+    qwenRenderPanel();
+    qwenDiag("Llave de Qwen guardada en este navegador");
+  });
+  var fq=document.getElementById("qw-fqo");
+  if(fq)fq.addEventListener("change",function(){
+    try{localStorage.setItem(QWEN.LS_FQO,fq.checked?"1":"0")}catch(e){}
+    qwenRenderPanel();
+  });
+}
+/* ---------------- boot: door button, panel, scorecard card ---------------- */
+function v33Init(){
+  var seg=document.querySelector(".doorseg");
+  if(seg&&!document.getElementById("doorQ")){
+    var b=document.createElement("button");
+    b.type="button";b.id="doorQ";b.textContent="Qwen";
+    b.addEventListener("click",function(){doorSet("Q")});
+    seg.appendChild(b);
+  }
+  var det=document.getElementById("detalles");
+  if(det&&!document.getElementById("qwenpanel")){
+    var qp=document.createElement("div");
+    qp.id="qwenpanel";qp.style.display="none";
+    det.appendChild(qp);
+    qwenRenderPanel();
+  }
+  /* scorecard: third door card + the ASR-Flash overflow registration */
+  var facts=document.querySelector("#scoverlay .sc-facts");
+  if(facts&&!document.getElementById("scqwen")){
+    var card=document.createElement("div");
+    card.id="scqwen";
+    card.setAttribute("style","flex:1;min-width:220px;background:#fdf4ff;border-radius:10px;padding:10px 12px");
+    card.innerHTML='<b>Qwen</b><ul style="margin:6px 0 0;padding-left:16px;line-height:1.55">'
+      +'<li>Los mismos comandos y Manual primero — $0, igual que en las otras puertas</li>'
+      +'<li>Preguntas abiertas con Qwen (Alibaba Model Studio Internacional + ZDR: sin entrenamiento con tus datos)</li>'
+      +'<li>qwen3.8-flash $0.15/$0.47 por 1M · qwen3.7-flash $0.030/$0.130 por 1M (costo por respuesta = estimado)</li>'
+      +'<li>🎙️ ASR-Flash: en reserva (overflow) — solo cuando se acabe el crédito guardado de Deepgram/AssemblyAI</li></ul>';
+    facts.appendChild(card);
+    var sub=document.querySelector("#scoverlay .sc-sub");
+    if(sub&&sub.textContent.indexOf("tres puertas")<0)sub.textContent=sub.textContent.replace("las dos puertas","las tres puertas");
+  }
+  /* restore the saved door Q (the door bar init ran before this layer) */
+  try{
+    if(localStorage.getItem(DOOR_LS)==="Q")doorSet("Q",true);
+  }catch(e){}
+  if(seg&&det)v33Init.done=true;
+}
+(function(){
+  function boot(){v33Init();if(!v33Init.done)setTimeout(boot,400)}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){boot()});
+  else boot();
+  setTimeout(boot,800);
+})();
+/* exposed for the v33 suite */
+window.qwenGetKey=qwenGetKey;
+window.qwenFqo=qwenFqo;
+window.qwenModel=qwenModel;
+window.qwenCost=qwenCost;
+window.qwenAILane=qwenAILane;
+window.qwenRenderPanel=qwenRenderPanel;
 </script>
 </body>
 
