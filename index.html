@@ -10650,6 +10650,311 @@ var DB35={"anchor":"2026-12-21","goalMes":165000,"goalAnio":2000000,"presMes":84
 })();
 
 </script>
+<style>
+/* ================= clone-v36: CLEAN SCREEN (bottom bar + sheets) =========
+   Rodrigo's order (EBai updates room, 2026-12-26 17:00): "There's a bunch
+   of things in front hiding everything — make sure those tabs are closed,
+   hide them, put them into a window. Make the screen clean." Plus the
+   BOTTOM-SHEET LAW (2026-12-26 16:33, all builds): NO side drawers; tabs
+   live at the BOTTOM in a floating translucent glass bar; panels open as
+   BOTTOM SHEETS (glass, <=55-60% height, stage visible above, one at a
+   time, ✕ + swipe-down + tap-stage to close).
+   Resting assistant screen = the chat (identical EasyBeautyAI skin —
+   untouched) + composer + ONE slim glass bar: Puertas · Dots · Extras ·
+   Detalles. Everything the bar holds is the EXISTING DOM moved, never
+   rebuilt: #doorbar (doors + Color Bar) + #v27nokey -> Puertas sheet;
+   #detalles itself -> Detalles sheet; the Dots card and the whole NF
+   .nf-wrap are borrowed from #nf-desk while their sheet is open and
+   returned home on close (nfRenderAll is wrapped so a re-render while
+   borrowed swaps the fresh copy into the sheet).
+   NOTE for the v20/v27 scroll-chain pins: NO element between #detalles /
+   #doorbpanel / #riverpanel and .asstpanel may compute overflow:hidden —
+   so the sheet wrapper carries no overflow at all and the sheet body is
+   the scroller (overflow-y:auto). The glass + radius live on the header
+   and body boxes themselves, never on a clipping wrapper. */
+.asstpanel{position:relative}
+#v36bar{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:60;display:flex;gap:2px;padding:5px;border-radius:999px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(76,42,122,.20);box-shadow:0 10px 30px rgba(20,6,46,.28);max-width:calc(100% - 20px);box-sizing:border-box;transition:transform .28s ease,opacity .28s ease;flex:none}
+#v36bar.v36-off{opacity:0;transform:translateX(-50%) translateY(18px);pointer-events:none}
+.v36-tab{appearance:none;border:0;background:transparent;font-family:inherit;font-size:12.5px;font-weight:800;color:#4c2a7a;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;line-height:1.1}
+.v36-tab.on{background:#4c2a7a;color:#fff}
+#v36grab{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;z-index:59;width:72px;height:18px;display:none;cursor:pointer;background:transparent;border:0;padding:0}
+#v36grab.on{display:block}
+#v36grab::before{content:"";position:absolute;left:50%;top:6px;transform:translateX(-50%);width:40px;height:5px;border-radius:99px;background:rgba(76,42,122,.40)}
+.v36-sheet{position:absolute;left:8px;right:8px;bottom:8px;z-index:70;display:flex;flex-direction:column;max-height:58%;transform:translateY(calc(100% + 14px));transition:transform .30s ease;pointer-events:none}
+.v36-sheet.on{transform:translateY(0);pointer-events:auto}
+.v36-sh-hd{flex:none;display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(250,247,255,.86);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(76,42,122,.18);border-bottom:0;border-radius:18px 18px 0 0;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14px;color:#241335;touch-action:none;cursor:grab}
+.v36-sh-x{margin-left:auto;appearance:none;border:0;background:rgba(76,42,122,.10);color:#4c2a7a;width:28px;height:28px;border-radius:50%;font-size:14px;font-weight:800;cursor:pointer;line-height:1;flex:none}
+.v36-sh-bd{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:rgba(250,247,255,.86);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(76,42,122,.18);border-top:0;border-radius:0 0 18px 18px;padding:10px 12px;box-sizing:border-box}
+.v36-sh-bd #doorbar{flex-basis:auto}
+.v36-sh-bd #detalles{margin-top:0}
+#livebar.v36-gone{display:none}
+</style>
+<script>
+/* ================= clone-v36 PART 1: CLEAN SCREEN =================
+   See the CSS block above for the order + laws. This layer only MOVES
+   existing DOM and wires the bar/sheets; every renderer, button and
+   behavior of the moved modules keeps working untouched. */
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var NAMES = ["puertas", "dots", "extras", "detalles"];
+  var TABS = { puertas: "🚪 Puertas", dots: "🟣 Dots", extras: "🧩 Extras", detalles: "⚙️ Detalles" };
+  var PANEL = null, BAR = null, GRAB = null, SHEETS = {}, BODIES = {}, TABBTN = {};
+  var cur = null, hideTimer = null, built = false;
+  var borrowed = { dots: null, extras: null }, homeMark = { dots: null, extras: null };
+
+  /* ---------- bar visibility (auto-hide ~4s + grab/edge recall) ---------- */
+  function showBar() { if (BAR) BAR.classList.remove("v36-off"); if (GRAB) GRAB.classList.remove("on"); }
+  function hideBar() {
+    if (cur) return; /* never hide the bar out from under an open sheet */
+    if (BAR) BAR.classList.add("v36-off");
+    if (GRAB) GRAB.classList.add("on");
+  }
+  function armHide() { if (hideTimer) clearTimeout(hideTimer); hideTimer = setTimeout(hideBar, 4000); }
+  function poke() { showBar(); armHide(); }
+
+  /* ---------- NF borrow / return (Dots card + whole NF wrap) ---------- */
+  function homeNode(name) {
+    if (name === "dots") return document.querySelector('#nf-desk .nf-card[data-nf="dots"]');
+    return document.querySelector("#nf-desk .nf-wrap");
+  }
+  function borrow(name) {
+    var node = homeNode(name);
+    if (!node) return;
+    var mark = document.createComment("v36-home-" + name);
+    node.parentNode.insertBefore(mark, node);
+    homeMark[name] = mark;
+    borrowed[name] = node;
+    BODIES[name].appendChild(node);
+  }
+  function resync(name) {
+    /* nfRenderAll rebuilt #nf-desk while borrowed: the fresh copy is home
+       and our held node is stale — swap the fresh one into the sheet. */
+    if (!borrowed[name] || cur !== name) return;
+    var fresh = homeNode(name);
+    if (!fresh || fresh === borrowed[name]) return;
+    var stale = borrowed[name];
+    if (stale.parentNode) stale.parentNode.removeChild(stale);
+    var mark = document.createComment("v36-home-" + name);
+    fresh.parentNode.insertBefore(mark, fresh);
+    homeMark[name] = mark;
+    borrowed[name] = fresh;
+    BODIES[name].appendChild(fresh);
+  }
+  function restore(name) {
+    var held = borrowed[name];
+    if (!held) return;
+    borrowed[name] = null;
+    var mark = homeMark[name]; homeMark[name] = null;
+    if (mark && mark.parentNode) {
+      mark.parentNode.insertBefore(held, mark);
+      mark.parentNode.removeChild(mark);
+    } else if (!homeNode(name)) {
+      /* the home mark was wiped by a re-render but no fresh copy is home
+         (should not happen) — put the held node back into #nf-desk */
+      var desk = $("nf-desk");
+      if (desk) desk.appendChild(held);
+    } else {
+      /* a fresh copy already sits home (re-render) — drop the stale one */
+      if (held.parentNode) held.parentNode.removeChild(held);
+    }
+  }
+  function hookRenderAll() {
+    if (typeof nfRenderAll === "function" && !nfRenderAll.__v36) {
+      var _nf = nfRenderAll;
+      nfRenderAll = function () { var r = _nf.apply(this, arguments); resync("dots"); resync("extras"); return r; };
+      nfRenderAll.__v36 = true;
+    }
+  }
+
+  /* ---------- sheets ---------- */
+  function markTabs() {
+    NAMES.forEach(function (n) { if (TABBTN[n]) TABBTN[n].classList.toggle("on", cur === n); });
+  }
+  function openSheet(name) {
+    poke();
+    if (cur === name) { closeSheet(); return; }
+    closeSheet();
+    cur = name;
+    if (name === "dots") borrow("dots");
+    if (name === "extras") borrow("extras");
+    if (name === "detalles" && typeof v27SetDetalles === "function") v27SetDetalles(true, false);
+    SHEETS[name].classList.add("on");
+    markTabs();
+    showBar();
+  }
+  function closeSheet() {
+    if (!cur) return;
+    var name = cur; cur = null;
+    SHEETS[name].classList.remove("on");
+    if (name === "dots") restore("dots");
+    if (name === "extras") restore("extras");
+    if (name === "detalles" && typeof v27DetallesOpen === "function" && v27DetallesOpen() && typeof v27SetDetalles === "function") v27SetDetalles(false, false);
+    markTabs();
+    armHide();
+  }
+  /* v27's own doors into Detalles (its button, the no-key line, direct
+     calls) open/close #detalles — mirror that state into the sheet so the
+     content is actually on screen, without touching v27's behavior. */
+  function syncDetalles() {
+    var det = $("detalles"); if (!det) return;
+    var on = det.classList.contains("on");
+    if (on && cur !== "detalles") openSheet("detalles");
+    else if (!on && cur === "detalles") closeSheet();
+  }
+
+  /* ---------- build ---------- */
+  function build() {
+    if (built) return true;
+    PANEL = document.querySelector(".asstpanel");
+    var doorbar = $("doorbar"), det = $("detalles"), nk = $("v27nokey"), livebar = $("livebar");
+    if (!PANEL || !doorbar || !det || !livebar) return false;
+    built = true;
+
+    BAR = document.createElement("div"); BAR.id = "v36bar";
+    NAMES.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "v36-tab"; b.id = "v36tab-" + n; b.textContent = TABS[n];
+      b.addEventListener("click", function () { openSheet(n); });
+      TABBTN[n] = b; BAR.appendChild(b);
+    });
+    PANEL.appendChild(BAR);
+
+    GRAB = document.createElement("button");
+    GRAB.type = "button"; GRAB.id = "v36grab"; GRAB.setAttribute("aria-label", "Mostrar pestañas");
+    GRAB.addEventListener("click", function () { poke(); });
+    PANEL.appendChild(GRAB);
+
+    NAMES.forEach(function (n) {
+      var sh = document.createElement("div");
+      sh.className = "v36-sheet"; sh.id = "v36sheet-" + n;
+      var hd = document.createElement("div"); hd.className = "v36-sh-hd";
+      var tt = document.createElement("span"); tt.textContent = TABS[n];
+      var x = document.createElement("button");
+      x.type = "button"; x.className = "v36-sh-x"; x.textContent = "✕"; x.setAttribute("aria-label", "Cerrar");
+      x.addEventListener("click", function () { closeSheet(); });
+      hd.appendChild(tt); hd.appendChild(x);
+      var bd = document.createElement("div"); bd.className = "v36-sh-bd"; bd.id = "v36body-" + n;
+      sh.appendChild(hd); sh.appendChild(bd);
+      PANEL.appendChild(sh);
+      SHEETS[n] = sh; BODIES[n] = bd;
+      /* swipe-down on the header closes (pointer drag) */
+      var y0 = null;
+      hd.addEventListener("pointerdown", function (e) { y0 = e.clientY; });
+      hd.addEventListener("pointermove", function (e) { if (y0 !== null && e.clientY - y0 > 48) { y0 = null; closeSheet(); } });
+      hd.addEventListener("pointerup", function () { y0 = null; });
+      hd.addEventListener("pointercancel", function () { y0 = null; });
+    });
+
+    /* the moves — existing DOM, renderers untouched */
+    BODIES.puertas.appendChild(doorbar);
+    if (nk) BODIES.puertas.appendChild(nk);
+    BODIES.detalles.appendChild(det);
+
+    /* #livebar is now an empty shell: collapse it, and let it come back
+       if anything ever appends into it again */
+    function syncLivebar() { livebar.classList.toggle("v36-gone", !livebar.children.length); }
+    syncLivebar();
+    try { new MutationObserver(syncLivebar).observe(livebar, { childList: true }); } catch (e) { }
+
+    /* mirror v27 Detalles state into the sheet */
+    try { new MutationObserver(syncDetalles).observe(det, { attributes: true, attributeFilter: ["class", "style"] }); } catch (e) { }
+
+    hookRenderAll();
+
+    /* idle wiring: any interaction inside the assistant resets the clock;
+       a tap on the chat stage closes the open sheet (law); a tap at the
+       bottom edge recalls a hidden bar */
+    PANEL.addEventListener("pointerdown", function () { poke(); }, true);
+    PANEL.addEventListener("keydown", function () { poke(); }, true);
+    PANEL.addEventListener("click", function (e) {
+      if (!cur || !e.target || !e.target.closest) return;
+      if (e.target.closest(".v36-sheet") || e.target.closest("#v36bar")) return;
+      if (e.target.closest(".astscroll")) closeSheet();
+    });
+    PANEL.addEventListener("pointerdown", function (e) {
+      if (!BAR || !BAR.classList.contains("v36-off")) return;
+      var r = PANEL.getBoundingClientRect();
+      if (e.clientY >= r.bottom - 26) poke();
+    }, true);
+
+    poke();
+    window.V36 = {
+      openSheet: openSheet, closeSheet: closeSheet, showBar: showBar, hideBar: hideBar, poke: poke,
+      current: function () { return cur; }, sheets: SHEETS, bodies: BODIES, bar: BAR, grab: GRAB, version: "v36"
+    };
+    return true;
+  }
+  var tries = 0;
+  var timer = setInterval(function () { if (build() || ++tries > 120) clearInterval(timer); }, 250);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
+  else build();
+})();
+</script>
+<script>
+/* ================= clone-v36 PART 2: PHONE CLIENTES = CORE ==============
+   Live-check defect (2026-12-26, on v35): the PHONE Clientes screen still
+   rendered the old 8 seed clients (Total 8, María González top) while the
+   assistant + desktop already run on DB35 (120 clients, Daniela Ruiz top
+   $19,200). This layer rewires the phone list (#clientlist) + its counters
+   (Total / Nuevos / Recurrentes / Saldo pend. / Cliente top) to render
+   from the same core, same rows, same order as the desktop table (total
+   gastado desc — Daniela Ruiz first), phone card layout preserved.
+   The seed CLIENTS array itself is NOT touched: the LV engine and the
+   v34 phone-world formula path keep using it exactly as before. Clients
+   added during the session through the LV write flow (pushed into
+   CLIENTS, then lvRenderClients()) are appended after the core rows so
+   the demo write still lands on this screen; lvRenderClients is wrapped
+   to re-render THIS list. */
+(function () {
+  "use strict";
+  var V = window.V35; if (!V) return;
+  var DB = V.DB, C = DB.clients, CAGG = V.CAGG;
+  var MESs = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var SEED = {};
+  ["María González", "Ana Rodríguez", "Carmen López", "Lucía Fernández", "Rosa Martínez", "Elena Vargas", "Paula Núñez", "Diana Castro"].forEach(function (n) { SEED[n] = 1; });
+  var order = C.map(function (c, i) { return i; }).sort(function (a, b) { return CAGG[b].total - CAGG[a].total; });
+  var topTotal = CAGG[order[0]].total;
+  function ini(n) { return n.split(" ").map(function (w) { return w[0]; }).join(""); }
+  function coreCard(ci) {
+    var c = C[ci], g = CAGG[ci];
+    var desde = c[2] ? MESs[+c[2].slice(5, 7) - 1] + " " + c[2].slice(0, 4) : "—";
+    return '<div class="card row"><div class="avatar">' + ini(c[0]) + '</div><div style="flex:1"><b>' + c[0] + "</b>" + (g.total === topTotal && g.total > 0 ? '<span class="star"> ★</span>' : "") + '<div class="mini">' + c[1] + " · desde " + desde + '</div><div class="mini">Último servicio: ' + (g.lastSvc || "—") + "</div></div><b>" + V.M(g.total) + "</b></div>";
+  }
+  function seedCard(c) {
+    return '<div class="card row"><div class="avatar">' + ini(c[0]) + '</div><div style="flex:1"><b>' + c[0] + "</b>" + (c[5] ? '<span class="star"> ★</span>' : "") + '<div class="mini">' + c[1] + " · desde " + c[2] + '</div><div class="mini">Último servicio: ' + c[4] + "</div></div><b>" + c[3] + "</b></div>";
+  }
+  function setCount(sec, label, val) {
+    var cards = sec.querySelectorAll(".grid3 .card");
+    for (var i = 0; i < cards.length; i++) {
+      var l = cards[i].querySelector(".lbl");
+      if (l && l.textContent.trim() === label) { var b = cards[i].querySelector("b"); if (b) b.textContent = val; return; }
+    }
+  }
+  function render() {
+    var el = document.getElementById("clientlist"); if (!el) return;
+    var html = order.map(coreCard).join(""), added = 0;
+    if (typeof CLIENTS !== "undefined") CLIENTS.forEach(function (c) { if (!SEED[c[0]]) { html += seedCard(c); added++; } });
+    el.innerHTML = html;
+    var sec = document.getElementById("v-clientes"); if (!sec) return;
+    var nuevos = CAGG.filter(function (g) { return g.firstDate && g.firstDate.indexOf("2026-12") === 0; }).length + added;
+    var recurrentes = CAGG.filter(function (g) { return g.visits >= 2; }).length;
+    var pend = 0; DB.tickets.forEach(function (t) { pend += V.amt(t) - V.paid(t); });
+    setCount(sec, "Total", String(C.length + added));
+    setCount(sec, "Nuevos", String(nuevos));
+    setCount(sec, "Recurrentes", String(recurrentes));
+    setCount(sec, "Saldo pend.", V.M(pend));
+    setCount(sec, "Cliente top", V.M(topTotal));
+  }
+  render();
+  if (typeof lvRenderClients === "function" && !lvRenderClients.__v36) {
+    lvRenderClients = function () { render(); };
+    lvRenderClients.__v36 = true;
+  }
+  window.V36PhoneClients = render;
+})();
+</script>
+
 </body>
 
 </html>
