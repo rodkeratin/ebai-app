@@ -9151,6 +9151,286 @@ window.qwenCost=qwenCost;
 window.qwenAILane=qwenAILane;
 window.qwenRenderPanel=qwenRenderPanel;
 </script>
+<style>
+/* ================= clone-v34: MODO COLOR BAR ================= */
+#v34cbbtn{background:#5b21b6;border:1px solid #5b21b6;color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.v34cb-overlay{position:fixed;inset:0;z-index:3200;background:rgba(10,5,24,.96);display:none;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}
+.v34cb-overlay.on{display:flex}
+.v34cb-sheet{background:#17102b;color:#f4f0ff;width:min(680px,100vw - 20px);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:20px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;font-family:inherit}
+.v34cb-top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.v34cb-dot{width:22px;height:22px;border-radius:50%;background:#5b4a85;flex:none}
+.v34cb-dot.on{background:#b388ff;animation:v34pulse 1.6s ease-in-out infinite}
+@keyframes v34pulse{0%,100%{box-shadow:0 0 0 0 rgba(179,136,255,.55)}50%{box-shadow:0 0 0 14px rgba(179,136,255,0)}}
+.v34cb-state{font-size:21px;font-weight:700;line-height:1.25}
+.v34cb-jobs{display:flex;flex-direction:column;gap:12px;margin-bottom:18px}
+.v34cb-job{display:block;width:100%;box-sizing:border-box;background:#2a1a4d;color:#fff;border:2px solid #6d4fc2;border-radius:16px;padding:20px 16px;font-family:inherit;font-size:23px;font-weight:800;text-align:left;cursor:pointer;line-height:1.2}
+.v34cb-job:active{background:#3a2480}
+.v34cb-q{font-size:20px;color:#cdbcf5;line-height:1.35;margin-bottom:8px;word-break:break-word}
+.v34cb-a{font-size:clamp(27px,6vw,40px);font-weight:700;line-height:1.3;word-break:break-word;margin-bottom:18px}
+.v34cb-confirm{display:none;background:#241243;border:2px solid #b388ff;border-radius:16px;padding:16px;margin-bottom:18px}
+.v34cb-confirm.on{display:block}
+.v34cb-ct{font-size:25px;font-weight:700;line-height:1.35;margin-bottom:14px;word-break:break-word}
+.v34cb-crow{display:flex;gap:12px;flex-wrap:wrap}
+.v34cb-cok,.v34cb-cno{flex:1;min-width:130px;border:none;border-radius:14px;padding:20px 10px;font-family:inherit;font-size:24px;font-weight:800;cursor:pointer}
+.v34cb-cok{background:#2e9e5b;color:#fff}
+.v34cb-cno{background:#4a3a75;color:#fff}
+.v34cb-fb{display:none;background:#241243;border:1px dashed #8a7ca8;border-radius:16px;padding:16px;margin-bottom:18px}
+.v34cb-fb.on{display:block}
+.v34cb-fbt{font-size:21px;line-height:1.4;margin-bottom:12px;word-break:break-word}
+.v34cb-river{display:none;width:100%;box-sizing:border-box;background:#0e7490;color:#fff;border:none;border-radius:14px;padding:18px 10px;font-family:inherit;font-size:22px;font-weight:800;cursor:pointer}
+.v34cb-river.on{display:block}
+.v34cb-exit{display:block;width:100%;box-sizing:border-box;background:#f4f0ff;color:#2a1a4d;border:none;border-radius:16px;padding:22px 10px;font-family:inherit;font-size:26px;font-weight:900;cursor:pointer}
+#v34scline{flex-basis:100%;background:#f7f2ff;border:1px solid #d5c8f2;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;color:#3c2a63;margin:0 0 10px}
+</style>
+<script>
+/* ================= clone-v34: MODO COLOR BAR (hands-free earbud mode) =================
+   Rodrigo's idea, from a competitor's video (2026-12-26): a colorist with an
+   earbud in, hands busy at the color bar, runs the salon by voice. The
+   competitor's version lives in somebody else's AI app (a second app, a
+   second subscription). OURS lives INSIDE this assistant: one tap on the
+   clean face -> a dark, calm, huge-type sheet -> Live listening starts on
+   the EXISTING machinery (v26 warm session + v29 self-heal; this layer
+   creates NO recognizer of its own) and every command routes through the
+   SAME handleUserText pipeline as chat: presets $0 first, the selected
+   door's rules for open questions, writes propose->confirm, nothing sends
+   itself.
+   THE THREE JOBS are pre-pipeline composition only — the layer builds the
+   exact canonical question a person would type and hands it to asstAsk:
+     stock     -> "¿Cuánto queda de {producto}?" / "Do I have {product} in
+                  stock?" / "Quanto resta de {produto}?" (all verified to
+                  hit intent prodnamed, the same decision as chat)
+     next      -> "¿Cuál es la próxima cita?" / "What is my next
+                  appointment?" / "Qual é a próxima cita?" (intent aprox)
+     formula   -> the matcher has NO formula intent and the client cards
+                  carry NO formula field (verified: CLIENTS rows are
+                  name/phone/since/total/last-service/VIP). So the layer
+                  answers from the card data the clone already carries and
+                  says plainly that no formula is saved — it NEVER invents
+                  a formula.
+   While the sheet is open, two narrow sheet-scoped aliases run BEFORE the
+   pipeline: a bare "¿quién sigue?"-class utterance is re-sent as the
+   canonical next-appointment question, and a formula ask naming a client
+   is answered from that client's card. With the sheet closed, chat
+   behavior is byte-for-byte the previous build's.
+   CONFIRM: the huge Confirmar/Cancelar buttons call the very same
+   v6ConfirmWrite()/v6CancelWrite() the chat bubble's buttons call, and
+   voice sí/no keeps flowing through the existing V6.pendingWrite check
+   inside v6Route. No parallel confirm path exists.
+   FALLBACK: if Live cannot run here (no SpeechRecognition / mic denied),
+   liveStart() itself renders the house fallback bubble (v9DoorsBubble);
+   the sheet mirrors that same text and, when the bubble carries its
+   Modo Río door button, a huge button that clicks THAT button. Nothing
+   is duplicated. */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id)}
+var T={
+  ES:{listening:"🎧 Escuchando… di lo que necesitas",off:"La voz en vivo no está activa en este navegador.",
+      askClient:"¿De qué clienta? Di su nombre.",askProduct:"¿De qué producto? Di su nombre.",
+      nextPhrase:"¿Cuál es la próxima cita?",
+      card:function(c){return "Ficha de "+c[0]+": no hay una fórmula guardada en su ficha. Lo que dice su ficha: último servicio "+c[4]+" · clienta desde "+c[2]+" · total "+c[3]+" · tel. "+c[1]+(c[5]?" · VIP":"")+"."},
+      notFound:function(t){return "No encontré a «"+t+"» en el directorio de clientas."}},
+  EN:{listening:"🎧 Listening… say what you need",off:"Live voice is not active in this browser.",
+      askClient:"Which client? Say her name.",askProduct:"Which product? Say its name.",
+      nextPhrase:"What is my next appointment?",
+      card:function(c){return c[0]+"'s card: there is no formula saved on her card. What her card says: last service "+c[4]+" · client since "+c[2]+" · total "+c[3]+" · tel. "+c[1]+(c[5]?" · VIP":"")+"."},
+      notFound:function(t){return "I couldn't find «"+t+"» in the client directory."}},
+  PT:{listening:"🎧 Ouvindo… diga o que você precisa",off:"A voz ao vivo não está ativa neste navegador.",
+      askClient:"De qual cliente? Diga o nome dela.",askProduct:"De qual produto? Diga o nome.",
+      nextPhrase:"Qual é a próxima cita?",
+      card:function(c){return "Ficha de "+c[0]+": não há uma fórmula salva na ficha dela. O que diz a ficha: último serviço "+c[4]+" · cliente desde "+c[2]+" · total "+c[3]+" · tel. "+c[1]+(c[5]?" · VIP":"")+"."},
+      notFound:function(t){return "Não encontrei «"+t+"» no diretório de clientes."}}
+};
+function L(){var l=(typeof curLang!=="undefined"&&curLang)||"ES";return T[l]||T.ES}
+function langKey(){var l=(typeof curLang!=="undefined"&&curLang)||"ES";return T[l]?l:"ES"}
+var CB={open:false,capture:null,lastHeard:"",timer:null};
+window.V34CB=CB;
+
+function stockPhrase(name){
+  var l=langKey();
+  if(l==="EN")return "Do I have "+name+" in stock?";
+  if(l==="PT")return "Quanto resta de "+name+"?";
+  return "¿Cuánto queda de "+name+"?";
+}
+var NEXT_ALIASES={"quien sigue":1,"who is next":1,"who's next":1,"whos next":1,"quem segue":1,"quem e a proxima":1,"quem é a próxima":1};
+function norm(t){return (typeof lvNorm==="function")?lvNorm(t||""):(t||"").toLowerCase()}
+function isFormulaAsk(t){
+  var n=norm(t);
+  if(/^(que es|que significa|what is|what does|o que e|o que significa|define|definicion de|significado de)\b/.test(n))return false; /* definition frames stay with the Manual */
+  return /\b(formula|receita)\b/.test(n);
+}
+function decideKind(t){
+  try{var d=v6Decide(t);return d&&d.kind}catch(e){return null}
+}
+function sayLocal(text){ if(typeof botSay==="function")botSay(text,"ai",!!(typeof LV!=="undefined"&&LV.on)); }
+function formulaSay(c){ sayLocal(L().card(c)); }
+
+/* --- sheet-scoped routing: wrap the CURRENT head of the handleUserText
+   chain (the v26 stale-input wrapper composes underneath) --- */
+function v34Hook(){
+  if(typeof handleUserText!=="function"||handleUserText.__v34)return;
+  var _h=handleUserText;
+  handleUserText=function(text,fromVoice){
+    if(CB.open&&text){
+      var t=String(text).trim();
+      CB.lastHeard=t;
+      if(CB.capture==="formula"){
+        var c=(typeof lvFindClient==="function")?lvFindClient(t):null;
+        if(c){CB.capture=null;formulaSay(c);cbRefresh();return}
+        var k=decideKind(t);
+        if(k==="answer"||k==="write"||k==="open"){CB.capture=null;/* a real command replaces the capture */}
+        else{CB.capture=null;sayLocal(L().notFound(t));cbRefresh();return}
+      }else if(CB.capture==="stock"){
+        var k2=decideKind(t);
+        if(k2==="answer"||k2==="write"||k2==="open"){CB.capture=null;/* a real command replaces the capture */}
+        else{CB.capture=null;var q=stockPhrase(t);CB.lastHeard=q;asstAsk(q);return}
+      }
+      if(isFormulaAsk(t)){
+        var c2=(typeof lvFindClient==="function")?lvFindClient(t):null;
+        if(c2){formulaSay(c2);cbRefresh();return}
+        CB.capture="formula";sayLocal(L().askClient);cbRefresh();return;
+      }
+      if(NEXT_ALIASES[norm(t).replace(/[¿?¡!.,]/g,"").trim()]){var np=L().nextPhrase;CB.lastHeard=np;asstAsk(np);cbRefresh();return}
+    }
+    var r=_h.apply(this,arguments);
+    if(CB.open){cbRefresh();setTimeout(cbRefresh,450)} /* answers that land async (AI lane) refresh too */
+    return r;
+  };
+  handleUserText.__v34=true;
+}
+
+/* --- the sheet --- */
+function cbBuild(){
+  if($("v34cb"))return;
+  var ov=document.createElement("div");
+  ov.id="v34cb";ov.className="v34cb-overlay";
+  ov.innerHTML='<div class="v34cb-sheet" role="dialog" aria-label="Modo Color Bar">'
+    +'<div class="v34cb-top"><span class="v34cb-dot" id="v34cbdot"></span><span class="v34cb-state" id="v34cbstate"></span></div>'
+    +'<div class="v34cb-jobs">'
+    +'<button type="button" class="v34cb-job" id="v34cb-formula">🎨 Fórmula de mi clienta</button>'
+    +'<button type="button" class="v34cb-job" id="v34cb-stock">📦 ¿Cuánto queda de…?</button>'
+    +'<button type="button" class="v34cb-job" id="v34cb-next">🗓️ ¿Quién sigue?</button>'
+    +'</div>'
+    +'<div class="v34cb-q" id="v34cbq"></div>'
+    +'<div class="v34cb-a" id="v34cba"></div>'
+    +'<div class="v34cb-confirm" id="v34cbconfirm"><div class="v34cb-ct" id="v34cbct"></div>'
+    +'<div class="v34cb-crow"><button type="button" class="v34cb-cok" id="v34cbcok">Confirmar</button>'
+    +'<button type="button" class="v34cb-cno" id="v34cbcno">Cancelar</button></div></div>'
+    +'<div class="v34cb-fb" id="v34cbfb"><div class="v34cb-fbt" id="v34cbfbt"></div>'
+    +'<button type="button" class="v34cb-river" id="v34cbriver">🌊 Abrir Modo Río</button></div>'
+    +'<button type="button" class="v34cb-exit" id="v34cbexit">Salir</button>'
+    +'</div>';
+  document.body.appendChild(ov);
+  $("v34cb-formula").addEventListener("click",function(){CB.capture="formula";sayLocal(L().askClient);cbRefresh()});
+  $("v34cb-stock").addEventListener("click",function(){CB.capture="stock";sayLocal(L().askProduct);cbRefresh()});
+  $("v34cb-next").addEventListener("click",function(){CB.capture=null;var np=L().nextPhrase;CB.lastHeard=np;asstAsk(np)});
+  $("v34cbcok").addEventListener("click",function(){if(typeof v6ConfirmWrite==="function")v6ConfirmWrite();cbRefresh()});
+  $("v34cbcno").addEventListener("click",function(){if(typeof v6CancelWrite==="function")v6CancelWrite();cbRefresh()});
+  $("v34cbriver").addEventListener("click",function(){
+    var b=document.querySelector("#chatlog .v9doorbtn");if(b)b.click();
+  });
+  $("v34cbexit").addEventListener("click",v34CBClose);
+}
+function lastBotEl(){
+  var log=$("chatlog");if(!log)return null;
+  var fallback=null;
+  for(var i=log.children.length-1;i>=0;i--){
+    var el=log.children[i];
+    if(!el.classList||el.classList.contains("me"))continue;
+    if(el.classList.contains("v6plan"))continue; /* the confirm block mirrors plans separately */
+    if(el.querySelector&&el.querySelector(".lvtxt"))return el; /* a real answer bubble */
+    if(!fallback)fallback=el; /* e.g. follow-up chips: only if nothing better exists */
+  }
+  return fallback;
+}
+function botText(el){
+  if(!el)return "";
+  var spans=el.querySelectorAll(".lvtxt");
+  if(spans.length)return spans[spans.length-1].textContent;
+  return el.textContent||"";
+}
+function cbRefresh(){
+  if(!CB.open)return;
+  var on=(typeof LV!=="undefined"&&LV.on);
+  var dot=$("v34cbdot"),st=$("v34cbstate");
+  if(dot)dot.className="v34cb-dot"+(on?" on":"");
+  if(st)st.textContent=on?L().listening:L().off;
+  var q=$("v34cbq"),a=$("v34cba");
+  var lastMe=null,log=$("chatlog");
+  if(log)for(var i=log.children.length-1;i>=0;i--){if(log.children[i].classList&&log.children[i].classList.contains("me")){lastMe=log.children[i];break}}
+  if(q)q.textContent=CB.lastHeard||(lastMe?lastMe.textContent:"");
+  var lb=lastBotEl();
+  if(a)a.textContent=lb?botText(lb):"";
+  /* write confirm mirror: same state, same functions, bigger buttons */
+  var cf=$("v34cbconfirm"),ct=$("v34cbct");
+  var pending=(typeof V6!=="undefined"&&V6.pendingWrite);
+  if(cf&&ct){
+    if(pending){
+      var plan=document.querySelector("#chatlog .v6plan .lvsteps");
+      ct.textContent=plan?plan.textContent:"";
+      cf.classList.add("on");
+    }else cf.classList.remove("on");
+  }
+  /* fallback mirror: Live is off and the house fallback bubble exists */
+  var fb=$("v34cbfb"),fbt=$("v34cbfbt"),rv=$("v34cbriver");
+  if(fb){
+    var riverBtn=document.querySelector("#chatlog .v9doorbtn");
+    var showFb=!on&&(!LV_SR||!!riverBtn||(lb&&typeof LVS==="function"&&botText(lb)===LVS().voiceNA));
+    fb.classList.toggle("on",!!showFb);
+    if(showFb){
+      if(fbt)fbt.textContent=(typeof LVS==="function")?LVS().voiceNA:"";
+      if(rv)rv.classList.toggle("on",!!riverBtn);
+    }
+  }
+}
+function v34CBOpen(){
+  cbBuild();v34Hook();
+  CB.open=true;CB.capture=null;
+  var ov=$("v34cb");if(ov)ov.classList.add("on");
+  if(typeof LV!=="undefined"&&!LV.on&&typeof liveStart==="function"){try{liveStart()}catch(e){}}
+  cbRefresh();
+  setTimeout(cbRefresh,400);
+  if(CB.timer)clearInterval(CB.timer);
+  CB.timer=setInterval(cbRefresh,600);
+}
+function v34CBClose(){
+  CB.open=false;CB.capture=null;
+  var ov=$("v34cb");if(ov)ov.classList.remove("on");
+  if(CB.timer){clearInterval(CB.timer);CB.timer=null}
+  if(typeof LV!=="undefined"&&LV.on&&typeof liveStop==="function"){try{liveStop(true)}catch(e){}}
+}
+window.v34CBOpen=v34CBOpen;
+window.v34CBClose=v34CBClose;
+window.v34CBRefresh=cbRefresh;
+
+/* --- entry button on the clean face + the one scorecard line --- */
+function v34Init(){
+  var bar=$("doorbar");
+  if(bar&&!$("v34cbbtn")){
+    var b=document.createElement("button");
+    b.type="button";b.id="v34cbbtn";b.textContent="🎧 Color Bar";
+    b.title="Modo Color Bar";b.setAttribute("aria-label","Modo Color Bar");
+    b.addEventListener("click",v34CBOpen);
+    bar.appendChild(b);
+  }
+  var sheet=document.querySelector("#scoverlay .sc-sheet");
+  if(sheet&&!$("v34scline")){
+    var d=document.createElement("div");
+    d.id="v34scline";
+    d.textContent="Modo Color Bar: manos libres con auricular — fórmula, stock y siguiente clienta por voz, dentro de la app, sin segunda suscripción.";
+    var wrap=sheet.querySelector(".scwrap");
+    if(wrap)sheet.insertBefore(d,wrap);else sheet.appendChild(d);
+  }
+  if(bar&&sheet)v34Init.done=true;
+}
+(function(){
+  function boot(){v34Init();v34Hook();if(!v34Init.done)setTimeout(boot,400)}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){boot()});
+  else boot();
+  setTimeout(boot,800);
+})();
+})();
+</script>
 </body>
 
 </html>
